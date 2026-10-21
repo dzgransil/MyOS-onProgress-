@@ -37,3 +37,8 @@ QEMU + OVMF (UEFI) and SeaBIOS (BIOS), serial-console marker protocol (`MYOS-TES
 ## Test-boot profile
 Test GRUB entries add `systemd.unit=multi-user.target` and mask `casper-md5check` and `serial-getty@ttyS0` to avoid
 long, uninformative waits under software emulation. The default entry is unchanged. See docs/BUILD-AND-TEST.md.
+
+## Secure Boot (M2.1)
+A separate derived ISO (`myos-<ver>-amd64-sb.iso`) boots via Microsoft-signed shim -> Canonical-signed GRUB -> Canonical-signed
+kernel. It is derived from the plain ISO by replacing only the EFI image; BIOS boot and the GRUB menu are unchanged.
+Details, pitfalls found, and limits: docs/SECURE-BOOT.md. Decision pending: make the SB ISO the default after local validation.

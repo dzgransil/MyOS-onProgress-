@@ -1,5 +1,6 @@
-# MyOS Roadmap / Status (updated 2026-10-21)
-Legend: [x] verified by running it  [~] done, weakly/partly verified  [ ] not started  [-] skipped/not testable here
+# MyOS Roadmap / Status (updated 2026-10-21, after M2.1)
+Legend: [x] verified by running it  [~] done, weakly/partly verified  [ ] not started  [-] not testable in the environment used
+"sandbox" = Claude's build/test environment. "local" = results reported by the project owner from their own VM (not independently reproduced).
 
 ## M1 Architecture & feasibility
 - [x] Environment inspected; base distro chosen and documented (docs/ARCHITECTURE.md)
@@ -7,21 +8,29 @@ Legend: [x] verified by running it  [~] done, weakly/partly verified  [ ] not st
 - [ ] Hardware/app compatibility matrix
 
 ## M2 Bootable foundation
-- [x] Boot "hang" investigated: NOT a hang in the tested ISO (see below)
-- [x] Build scripts: config validation, preflight (root/tools/disk), bind-mount cleanup on exit/INT/TERM,
-      overlay-only fast path, atomic ISO replacement, ISO structure checks, sha256 verify, build-info.json
-- [x] UEFI boot -> systemd -> self-test PASS (10 pass, 1 skip)   [QEMU/OVMF, no KVM]
-- [x] Legacy BIOS boot -> systemd -> self-test PASS (10 pass, 1 skip)   [QEMU/SeaBIOS, no KVM]
-- [x] Harness fault-injection fixture: forced failure is judged FAIL; offline unit tests (9 cases) pass
-- [x] Diagnostic boot entry (default graphical.target, no masks, no self-test) reaches multi-user.target
-- [~] Default "live" entry (quiet splash, no serial) : not machine-verifiable over serial; covered indirectly by the diagnostic entry (same rootfs/target)
-- [ ] Secure Boot (ISO uses unsigned GRUB; needs shim-signed)  [ ] VirtualBox as the VM under test  [ ] Package pinning
-- [ ] Bit-for-bit reproducibility: NOT verified (two clean builds not compared; packages float with mirror)
-- [ ] GPU acceleration: NOT tested (gpu-accel is SKIP). DRM node presence only.
+- [x] Build scripts: config validation, preflight, bind-mount cleanup, overlay-only fast path, atomic ISO replacement, sha256, build-info.json
+- [x] UEFI and BIOS boot -> systemd -> self-test (10 pass + 1 skip at M2; 11 + 1 skip with the boot-mode check)  [local + sandbox, QEMU TCG]
+- [x] Harness: full-marker DONE detection, no auto-poweroff in test entries, `-vga std`, fault-injection fixture, import-safe unittest suite
+- [~] Default "live" entry (quiet splash, no serial): covered only indirectly by the diagnostic entry
+- [ ] Package pinning (needs snapshot.ubuntu.com, unreachable from the sandbox)   [ ] Bit-for-bit reproducibility: NOT verified
+- [ ] GPU acceleration: NOT tested (`gpu-accel` is SKIP). Only a DRM node was shown to exist.
+
+## M2.1 Secure Boot boot path   (sandbox only; local validation pending)
+- [x] `scripts/build-iso-secureboot.sh` derives `myos-0.1.0-amd64-sb.iso`; plain ISO untouched
+- [x] Signer chain verified offline: shim = Microsoft UEFI CA 2011; GRUB and kernel = Canonical
+- [x] POSITIVE: SB ISO boots under OVMF with Secure Boot enforced, self-test 11 pass/1 skip, guest reports `secureboot=on`, lockdown `integrity` (214 s)
+- [x] NEGATIVE CONTROL: plain ISO (unsigned GRUB) shows no GRUB menu and no kernel for 150 s under the same firmware (run twice).
+      Caveat: "refused" is inferred from nothing booting; the firmware's refusal message was not captured.
+- [x] Regression on BOTH ISOs: UEFI without Secure Boot PASS, BIOS PASS; fault-injection fixture PASS (sandbox)
+- [x] Unit tests: 25 pass (offline)
+- [ ] Not tested: real hardware, VirtualBox, custom enrolled keys, third-party (NVIDIA) module signing/MOK
+- [ ] The SB ISO is not yet the default artifact; `build-iso.sh` is unchanged (decide after local validation)
 
 ## M3..M7 not started (desktop shell, Control Center, installer, compat layers, USB writer)
+
 ## Known issues
-- The test entries mask serial-getty@ttyS0 and casper-md5check and boot to multi-user.target (test profile only).
-  Not verified: whether serial-getty@ttyS0 works on the default entry under slow emulation (it hit systemd's 90 s device timeout once).
+- Test entries mask serial-getty@ttyS0 and casper-md5check and boot to multi-user.target (test profile only). Unverified whether serial-getty@ttyS0 works on the default entry under slow emulation.
 - lsblk shows an unexplained second 1 GB optical device (sr1) in the QEMU configuration.
-- Under UEFI, card0 is firmware-framebuffer simpledrm; virtio_gpu is loaded but test does not identify which node it owns.
+- `virtio-vga` + OVMF crashed QEMU 8.2.2 (rc -11) in the local environment; cause not established. Keep `-vga std`.
+- Under UEFI the first DRM node is the firmware framebuffer or bochs-drm, not an accelerated driver.
+- Local timing: a UEFI self-test took 341 s locally (TCG in VirtualBox); use generous timeouts.

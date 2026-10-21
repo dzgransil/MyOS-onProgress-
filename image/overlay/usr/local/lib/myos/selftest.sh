@@ -46,6 +46,16 @@ t_drm_node()   {  # wait for udev (module autoload) then require a DRM card; rep
   echo "no /dev/dri/card*; virtio_gpu loaded=$(lsmod | grep -c '^virtio_gpu'); dmesg drm: $(dmesg | grep -i drm | tail -3 | tr '\n' '|')"
   return 1
 }
+t_boot_mode()  {  # informational (always passes): firmware mode, Secure Boot state, kernel lockdown. Asserted by secureboot_test.py
+  local sb="n/a" ld="n/a" mode=bios v
+  if [ -d /sys/firmware/efi ]; then
+    mode=uefi
+    v=$(od -An -t u1 -j4 -N1 /sys/firmware/efi/efivars/SecureBoot-8be4df61-93ca-11d2-aa0d-00e098032b8c 2>/dev/null | tr -d ' ')
+    case "$v" in 1) sb=on;; 0) sb=off;; *) sb=unknown;; esac
+  fi
+  [ -r /sys/kernel/security/lockdown ] && ld=$(tr -d '\n' < /sys/kernel/security/lockdown)
+  echo "mode=$mode secureboot=$sb lockdown=${ld// /_}"
+}
 t_accel()      { echo "not tested: no GL/Vulkan probe installed yet (GPU enumeration != acceleration)"; return 77; }
 # shellcheck disable=SC2034  # i is only a retry counter
 t_net_lease()  { local i; for i in $(seq 1 30); do
@@ -54,7 +64,7 @@ t_net_lease()  { local i; for i in $(seq 1 30); do
 t_net_gw()     { local gw; gw=$(ip -4 route show default | awk '{print $3; exit}'); [ -n "$gw" ] || { echo "no default route"; return 1; }
                  ping -c1 -W3 "$gw" >/dev/null && echo "gateway $gw reachable"; }
 
-for t in os_release:t_os_release kernel:t_kernel systemd:t_systemd live-root:t_live_root \
+for t in os_release:t_os_release kernel:t_kernel boot-mode:t_boot_mode systemd:t_systemd live-root:t_live_root \
          block-devices:t_block journald:t_journald graphics-pci:t_gpu_pci drm-node:t_drm_node \
          gpu-accel:t_accel net-dhcp:t_net_lease net-gateway:t_net_gw; do
   run "${t%%:*}" "${t#*:}"

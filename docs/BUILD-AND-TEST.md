@@ -43,3 +43,9 @@ implemented). `DONE` is PASS only if no check failed. A required SKIP or missing
   (sysctl/ldconfig/networkd each took 30-75 s in our slowest run). Wait before calling it a hang.
 - `touch: /root/var/crash/crash.init` and `overlayfs: null uuid detected` are benign; they appear in passing boots.
 - Selected GRUB entry wrong -> harness fails with a message; entry order lives in `scripts/build-iso.sh` (keep in sync with `ENTRIES` in boot_test.py).
+
+## Secure Boot ISO and tests (M2.1)
+See docs/SECURE-BOOT.md. Unit tests (import-safe, no VM): `python3 -m unittest discover -s tests/unit -v`.
+The self-test also prints an informational `boot-mode` marker (`mode=uefi secureboot=on lockdown=...`); the existing
+harness ignores it, `tests/vm/secureboot_test.py` asserts it. Test boot entries no longer power the VM off; the harness stops QEMU.
+Test VMs use `-vga std`; do NOT switch to `virtio-vga` (it crashed QEMU 8.2.2 with OVMF in one environment; cause unknown).
