@@ -1,20 +1,66 @@
 #!/bin/bash
-# MyOS boot self-test. Runs only when kernel cmdline has myos.selftest=1.
-# Prints machine-parsable lines "MYOS-TEST <name> <PASS|FAIL> <detail>" to the console.
-out() { echo "MYOS-TEST $1 $2 $3" | tee /dev/console; }
-chk() { local n=$1; shift; local d; if d=$("$@" 2>&1); then out "$n" PASS "$(echo "$d" | head -1)"; else out "$n" FAIL "$(echo "$d" | head -1)"; fi; }
+# MyOS boot self-test (runs only with kernel cmdline myos.selftest=1).
+# Output protocol, one line per check on stdout (journal+console):
+#   MYOS-TEST <name> <PASS|FAIL|SKIP> <detail>
+# DONE is PASS only if no check failed. Each check function must return non-zero on
+# failure and print a detail line; there are no unchecked pipelines (pipefail is on).
+set -u -o pipefail
+FAILS=0; PASSES=0; SKIPS=0
+INJECT=""
+for w in $(cat /proc/cmdline); do case $w in myos.selftest.fail=*) INJECT=${w#*=};; esac; done
 
-. /etc/os-release
-out os-release PASS "$PRETTY_NAME"
-chk kernel uname -r
-chk live-squashfs bash -c 'grep -q " / .*overlay\| / .*casper\|overlay / " /proc/mounts && grep -E "^(overlay|aufs)" /proc/mounts | head -1'
-chk block-devices bash -c 'lsblk -dn -o NAME,SIZE,TYPE | grep -q . && lsblk -dn -o NAME,SIZE,TYPE | tr "\n" ";"'
-chk journald bash -c 'journalctl -b --no-pager -n 1 -q | grep -q .'
-chk graphics-device bash -c 'lspci | grep -iE "vga|3d|display" || ls /sys/class/drm | head -3'
-chk drm-nodes bash -c 'ls /dev/dri 2>/dev/null | tr "\n" " " | grep .'
-# Network: wait up to 20s for DHCP lease from QEMU user-mode networking
-ok=1; for i in $(seq 1 20); do ip -4 addr show scope global | grep -q inet && ok=0 && break; sleep 1; done
-if [ $ok -eq 0 ]; then out net-dhcp PASS "$(ip -4 -o addr show scope global | awk '{print $2,$4}' | head -1)"; else out net-dhcp FAIL "no IPv4 lease"; fi
-chk net-gateway bash -c 'ping -c1 -W3 10.0.2.2'
-out DONE PASS "selftest complete"
+run() {  # run <name> <function>
+  local name=$1 fn=$2 detail rc
+  detail=$("$fn" 2>&1); rc=$?
+  detail=$(printf '%s' "$detail" | tr '\n' ' ' | cut -c1-200)
+  if [ "$INJECT" = "$name" ]; then rc=1; detail="injected failure (myos.selftest.fail=$name)"; fi
+  if [ $rc -eq 0 ]; then echo "MYOS-TEST $name PASS ${detail:-ok}"; PASSES=$((PASSES+1))
+  elif [ $rc -eq 77 ]; then echo "MYOS-TEST $name SKIP ${detail:-skipped}"; SKIPS=$((SKIPS+1))
+  else echo "MYOS-TEST $name FAIL ${detail:-failed}"; FAILS=$((FAILS+1)); fi
+}
+
+t_os_release() { . /etc/os-release && [ "$ID" = myos ] && echo "$PRETTY_NAME"; }
+t_kernel()     { uname -r; }
+t_systemd()    { [ "$(ps -p 1 -o comm=)" = systemd ] && systemctl --version | head -1; }
+t_live_root()  {  # root must be an overlay whose lower layer is the squashfs from casper
+  local fs; fs=$(findmnt -n -o FSTYPE /) || return 1
+  [ "$fs" = overlay ] || { echo "root fstype is '$fs', expected overlay"; return 1; }
+  grep -q ' squashfs ' /proc/mounts || { echo "no squashfs mount found"; return 1; }
+  echo "root=overlay, $(awk '$3=="squashfs"{print $2; exit}' /proc/mounts)=squashfs"
+}
+t_block()      { local o; o=$(lsblk -dn -o NAME,SIZE,TYPE) || return 1; [ -n "$o" ] || return 1; echo "$o" | tr '\n' ';'; }
+t_journald()   { systemctl is-active --quiet systemd-journald && journalctl -b --no-pager -q -n 1 >/dev/null && echo "active, journal readable"; }
+t_gpu_pci()    { local o; o=$(lspci) || return 1; echo "$o" | grep -iE 'vga|3d controller|display controller'; }
+t_drm_node()   {  # wait for udev (module autoload) then require a DRM card; report which driver backs it
+  udevadm settle --timeout=60 >/dev/null 2>&1 || true
+  local i drv
+  for i in $(seq 1 20); do  # i: retry counter
+    if compgen -G '/dev/dri/card*' >/dev/null; then
+      drv=$(basename "$(readlink -f /sys/class/drm/card0/device/driver 2>/dev/null)")
+      # parent bus driver is NOT the DRM driver; report both facts separately
+      echo "card0 parent-bus-driver=${drv:-unknown}; virtio_gpu module loaded=$(lsmod | grep -c '^virtio_gpu')" \
+           "(parent simple-framebuffer = firmware framebuffer only; this is DRM node presence, not acceleration)"; return 0
+    fi
+    sleep 1
+  done
+  echo "no /dev/dri/card*; virtio_gpu loaded=$(lsmod | grep -c '^virtio_gpu'); dmesg drm: $(dmesg | grep -i drm | tail -3 | tr '\n' '|')"
+  return 1
+}
+t_accel()      { echo "not tested: no GL/Vulkan probe installed yet (GPU enumeration != acceleration)"; return 77; }
+# shellcheck disable=SC2034  # i is only a retry counter
+t_net_lease()  { local i; for i in $(seq 1 30); do
+                   ip -4 -o addr show scope global | grep -q inet && { ip -4 -o addr show scope global | awk '{print $2,$4}' | head -1; return 0; }
+                   sleep 1; done; echo "no IPv4 lease after 30s"; return 1; }
+t_net_gw()     { local gw; gw=$(ip -4 route show default | awk '{print $3; exit}'); [ -n "$gw" ] || { echo "no default route"; return 1; }
+                 ping -c1 -W3 "$gw" >/dev/null && echo "gateway $gw reachable"; }
+
+for t in os_release:t_os_release kernel:t_kernel systemd:t_systemd live-root:t_live_root \
+         block-devices:t_block journald:t_journald graphics-pci:t_gpu_pci drm-node:t_drm_node \
+         gpu-accel:t_accel net-dhcp:t_net_lease net-gateway:t_net_gw; do
+  run "${t%%:*}" "${t#*:}"
+done
+
+if [ $FAILS -eq 0 ]; then echo "MYOS-TEST DONE PASS pass=$PASSES skip=$SKIPS fail=0"
+else echo "MYOS-TEST DONE FAIL pass=$PASSES skip=$SKIPS fail=$FAILS"; fi
 if grep -q myos.poweroff=1 /proc/cmdline; then sleep 1; systemctl poweroff; fi
+exit $(( FAILS > 0 ))

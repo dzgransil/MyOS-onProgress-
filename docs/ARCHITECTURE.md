@@ -31,5 +31,9 @@ mirror — snapshot pinning is a roadmap item).
 - Snapshots: btrfs/snapper (or timeshift-style) on installed system; to be validated.
 
 ## Test strategy
-QEMU + OVMF, serial-console marker protocol (`MYOS-TEST name PASS|FAIL detail`), driven by
+QEMU + OVMF (UEFI) and SeaBIOS (BIOS), serial-console marker protocol (`MYOS-TEST name PASS|FAIL detail`), driven by
 `tests/vm/boot_test.py`. No KVM available in current sandbox: tests run under TCG emulation (~5 min boot).
+
+## Test-boot profile
+Test GRUB entries add `systemd.unit=multi-user.target` and mask `casper-md5check` and `serial-getty@ttyS0` to avoid
+long, uninformative waits under software emulation. The default entry is unchanged. See docs/BUILD-AND-TEST.md.

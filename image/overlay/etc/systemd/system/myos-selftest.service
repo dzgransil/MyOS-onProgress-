@@ -1,11 +1,18 @@
 [Unit]
 Description=MyOS boot self-test
+Documentation=file:///usr/share/doc/myos/TESTING.md
 ConditionKernelCommandLine=myos.selftest=1
-After=multi-user.target systemd-networkd.service
+# Ordered after networkd only. Deliberately NOT After=multi-user.target: this unit is
+# WantedBy=multi-user.target, and ordering it after its own target is circular in intent.
+After=systemd-networkd.service systemd-journald.service
 Wants=systemd-networkd.service
+
 [Service]
 Type=oneshot
 ExecStart=/usr/local/lib/myos/selftest.sh
 StandardOutput=journal+console
+StandardError=journal+console
+TimeoutStartSec=300
+
 [Install]
 WantedBy=multi-user.target
