@@ -1,11 +1,11 @@
-# MyOS Roadmap / Status (updated 2026-10-21, after M2.1)
+# MyOS Roadmap / Status (updated 2026-12-06)
 Legend: [x] verified by running it  [~] done, weakly/partly verified  [ ] not started  [-] not testable in the environment used
 "sandbox" = Claude's build/test environment. "local" = results reported by the project owner from their own VM (not independently reproduced).
 
 ## M1 Architecture & feasibility
 - [x] Environment inspected; base distro chosen and documented (docs/ARCHITECTURE.md)
-- [ ] Licensing/redistribution audit (firmware, NVIDIA, codecs)
-- [ ] Hardware/app compatibility matrix
+- [x] Licensing/redistribution audit (docs/LICENSING.md: audited 271 rootfs packages, firmware, microcode, NVIDIA, codecs, Secure Boot, trademark gaps)
+- [x] Hardware/app compatibility matrix (docs/COMPATIBILITY.md: boot/GPU/network/app-format status and 1.3 GiB baseline footprint)
 
 ## M2 Bootable foundation
 - [x] Build scripts: config validation, preflight, bind-mount cleanup, overlay-only fast path, atomic ISO replacement, sha256, build-info.json
