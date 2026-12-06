@@ -101,7 +101,7 @@ def main():
             if d: buf += d; logf.write(d); logf.flush(); last = now
             clean = bt.ANSI.sub("", buf)
             if not a.negative:
-                if not sent and "(live, serial console" in clean:
+                if not sent and "highlighted entry will be executed" in clean:
                     time.sleep(0.7)
                     for _ in range(SELFTEST_ENTRY_DOWNS): s.send(b"\x1b[B"); time.sleep(0.4)
                     s.send(b"\r"); sent = True; print(f"[{now - t0:.0f}s] GRUB menu seen; selected self-test entry")

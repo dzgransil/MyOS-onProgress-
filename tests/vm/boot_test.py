@@ -116,7 +116,7 @@ def main():
             except OSError: reason = "serial socket closed"; break
             if d: buf += d; logf.write(d); logf.flush(); last_rx = now
             clean = ANSI.sub("", buf)
-            if not sent and "(live, serial console" in clean:      # GRUB menu fully drawn
+            if not sent and "highlighted entry will be executed" in clean:      # GRUB menu fully drawn
                 menu_at = now - t0; time.sleep(0.7)
                 for _ in range(want): s.send(b"\x1b[B"); time.sleep(0.4)   # Down x N
                 s.send(b"\r"); sent = True

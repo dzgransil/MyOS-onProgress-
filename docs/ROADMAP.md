@@ -10,9 +10,9 @@ Legend: [x] verified by running it  [~] done, weakly/partly verified  [ ] not st
 ## M2 Bootable foundation
 - [x] Build scripts: config validation, preflight, bind-mount cleanup, overlay-only fast path, atomic ISO replacement, sha256, build-info.json
 - [x] UEFI and BIOS boot -> systemd -> self-test (10 pass + 1 skip at M2; 11 + 1 skip with the boot-mode check)  [local + sandbox, QEMU TCG]
-- [x] Harness: full-marker DONE detection, no auto-poweroff in test entries, `-vga std`, fault-injection fixture, import-safe unittest suite
+- [x] Harness: full-marker DONE detection, no auto-poweroff in test entries, `-vga std`, fault-injection fixture, import-safe unittest suite, GRUB footer wait before menu keystrokes
 - [~] Default "live" entry (quiet splash, no serial): covered only indirectly by the diagnostic entry
-- [~] Shared D-Bus machine-id fixed in `build-rootfs.sh` (`/var/lib/dbus/machine-id -> /etc/machine-id`) with `dbus` boot self-test added; VM boot validation pending.
+- [x] Shared D-Bus machine-id fixed in `build-rootfs.sh` (`/var/lib/dbus/machine-id -> /etc/machine-id`) with required `dbus` boot self-test (UEFI PASS, BIOS PASS, BIOS `inject-fail` PASS; distinct per-boot IDs verified)  [local, QEMU TCG]
 - [ ] Package pinning (needs snapshot.ubuntu.com, unreachable from the sandbox)   [ ] Bit-for-bit reproducibility: NOT verified
 - [ ] GPU acceleration: NOT tested (`gpu-accel` is SKIP). Only a DRM node was shown to exist.
 
@@ -35,3 +35,4 @@ Legend: [x] verified by running it  [~] done, weakly/partly verified  [ ] not st
 - `virtio-vga` + OVMF crashed QEMU 8.2.2 (rc -11) in the local environment; cause not established. Keep `-vga std`.
 - Under UEFI the first DRM node is the firmware framebuffer or bochs-drm, not an accelerated driver.
 - Local timing: a UEFI self-test took 341 s locally (TCG in VirtualBox); use generous timeouts.
+- Nested VirtualBox + QEMU TCG intermittently hits an early guest kernel panic (`IO-APIC + timer doesn't work!` at ~0.005-2 s) on UEFI `q35` (`myos-0.1.0-amd64-sb.iso` hit this in 3/3 local UEFI/SB runs alongside VirtualBox CPU soft lockups; SB negative control passed).
