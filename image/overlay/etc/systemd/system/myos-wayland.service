@@ -1,0 +1,24 @@
+[Unit]
+Description=MyOS Wayland Desktop Session (KWin + Qt6 Shell)
+After=systemd-user-sessions.service dbus.service systemd-logind.service getty@tty1.service
+Conflicts=getty@tty1.service
+
+[Service]
+Type=simple
+User=ubuntu
+PAMName=login
+TTYPath=/dev/tty1
+TTYReset=yes
+StandardInput=tty
+StandardOutput=journal+console
+StandardError=journal+console
+UtmpIdentifier=tty1
+Environment=XDG_SESSION_TYPE=wayland
+Environment=XDG_SEAT=seat0
+Environment=XDG_VTNR=1
+ExecStart=/usr/local/lib/myos/myos-session.sh
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=graphical.target

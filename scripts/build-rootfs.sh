@@ -40,7 +40,12 @@ APT
       linux-image-generic linux-firmware casper initramfs-tools systemd-sysv systemd-resolved \
       udev dbus iproute2 iputils-ping pciutils usbutils kmod util-linux \
       netbase isc-dhcp-client less nano locales sudo \
-      libgl1-mesa-dri libegl-mesa0 mesa-utils-bin vulkan-tools mesa-vulkan-drivers
+      libgl1-mesa-dri libegl-mesa0 mesa-utils-bin vulkan-tools mesa-vulkan-drivers \
+      kwin-wayland dbus-user-session libpam-systemd polkitd fonts-dejavu-core \
+      qt6-wayland qt6-qpa-plugins qml6-module-qtqml qml6-module-qtqml-models \
+      qml6-module-qtqml-workerscript qml6-module-qtquick qml6-module-qtquick-controls \
+      qml6-module-qtquick-layouts qml6-module-qtquick-window \
+      python3-pyqt6 python3-pyqt6.qtquick python3-pyqt6.qtqml
     rm -f /usr/sbin/policy-rc.d
     locale-gen en_US.UTF-8
     apt-get clean; rm -rf /var/lib/apt/lists/*'
@@ -54,11 +59,18 @@ echo "$MYOS_HOSTNAME" > "$RFS/etc/hostname"
 rm -f "$RFS/etc/os-release"
 printf 'NAME="%s"\nPRETTY_NAME="%s %s (%s)"\nID=myos\nID_LIKE="ubuntu debian"\nVERSION_ID="%s"\n' \
   "$MYOS_NAME" "$MYOS_NAME" "$MYOS_VERSION" "$MYOS_CODENAME" "$MYOS_VERSION" > "$RFS/etc/os-release"
-cp -a "$ROOT/image/overlay/." "$RFS/"
-chmod 0755 "$RFS/usr/local/lib/myos/selftest.sh"
+cp -a --no-preserve=ownership "$ROOT/image/overlay/." "$RFS/"
+while IFS= read -r rel; do
+  target="$RFS/${rel#./}"
+  if [ -e "$target" ] || [ -L "$target" ]; then
+    chown -h root:root "$target"
+    [ -L "$target" ] || chmod go-w "$target"
+  fi
+done < <(cd "$ROOT/image/overlay" && find .)
+chmod 0755 "$RFS/usr/local/lib/myos/selftest.sh" "$RFS/usr/local/lib/myos/myos-session.sh" "$RFS/usr/local/bin/myos-shell"
 ln -sf /run/systemd/resolve/stub-resolv.conf "$RFS/etc/resolv.conf"
 # Enabling units without a running systemd: --root works on a plain directory.
-systemctl --root="$RFS" enable systemd-networkd.service systemd-resolved.service myos-selftest.service >/dev/null
+systemctl --root="$RFS" enable systemd-networkd.service systemd-resolved.service myos-selftest.service myos-wayland.service >/dev/null
 : > "$RFS/etc/machine-id"
 # Share systemd's runtime-generated machine-id with D-Bus so every boot gets its own ID.
 mkdir -p "$RFS/var/lib/dbus"
@@ -69,5 +81,5 @@ ln -s /etc/machine-id "$RFS/var/lib/dbus/machine-id"
 
 # Static validation of our unit(s) against the real rootfs (catches typos, missing paths, cycles).
 info "systemd-analyze verify (offline, against rootfs)"
-systemd-analyze --root="$RFS" verify myos-selftest.service 2>&1 | grep -v "^$" || true
+systemd-analyze --root="$RFS" verify myos-selftest.service myos-wayland.service 2>&1 | grep -v "^$" || true
 echo "rootfs OK: $(du -sh "$RFS" | cut -f1)"

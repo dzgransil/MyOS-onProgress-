@@ -52,6 +52,10 @@ menuentry "$MYOS_NAME $MYOS_VERSION (TEST FIXTURE: forces one self-test to fail)
   linux /casper/vmlinuz boot=casper $TEST_ARGS myos.selftest=1 myos.selftest.fail=net-gateway ---
   initrd /casper/initrd
 }
+menuentry "$MYOS_NAME $MYOS_VERSION (desktop test: Wayland shell on serial)" {
+  linux /casper/vmlinuz boot=casper console=tty0 console=ttyS0,115200 systemd.show_status=1 systemd.mask=casper-md5check.service systemd.mask=serial-getty@ttyS0.service ---
+  initrd /casper/initrd
+}
 GRUB
 
 # casper's integrity list (verified by casper-md5check on normal boots)

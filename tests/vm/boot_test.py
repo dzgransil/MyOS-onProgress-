@@ -20,7 +20,7 @@ import argparse, os, re, shutil, socket, subprocess, sys, tempfile, time
 REQUIRED = ["os_release", "kernel", "systemd", "live-root", "block-devices", "journald",
             "dbus", "graphics-pci", "drm-node", "net-dhcp", "net-gateway"]
 OPTIONAL = ["gpu-accel"]            # allowed to SKIP; must not FAIL
-ENTRIES = {"live": 0, "selftest": 1, "diagnostic": 2, "inject-fail": 3}   # order in grub.cfg
+ENTRIES = {"live": 0, "selftest": 1, "diagnostic": 2, "inject-fail": 3, "desktop": 4}   # order in grub.cfg
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 # Boot stages in order; used to say how far boot got when we time out.
 STAGES = [("GRUB menu", r"MyOS .* \(live"), ("kernel start", r"Linux version|Command line:"),

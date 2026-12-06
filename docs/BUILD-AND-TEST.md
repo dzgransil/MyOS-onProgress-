@@ -27,6 +27,7 @@ Leftover mounts: `sudo umount -R -l build/rootfs/dev build/rootfs/proc build/roo
     python3 tests/vm/boot_test.py build/out/myos-0.1.0-amd64.iso --bios
     python3 tests/vm/boot_test.py build/out/myos-0.1.0-amd64.iso --entry inject-fail   # harness regression
     python3 tests/vm/boot_test.py build/out/myos-0.1.0-amd64.iso --entry diagnostic    # verbose boot, graphical target
+    python3 tests/vm/desktop_test.py build/out/myos-0.1.0-amd64.iso --bios             # M3 Wayland shell + screenshot
     python3 tests/vm/boot_test.py --replay build/out/uefi-boot-test.log                # re-judge a saved log
 No typing into QEMU is needed: the harness drives GRUB over the serial port. Exit codes:
 0 pass, 1 check failed, 2 timeout, 3 environment error. Serial logs are always kept.
