@@ -33,8 +33,9 @@ No typing into QEMU is needed: the harness drives GRUB over the serial port. Exi
 
 ### Markers (printed by `/usr/local/lib/myos/selftest.sh`)
 `MYOS-TEST <name> <PASS|FAIL|SKIP> <detail>`. Required PASS: os_release, kernel, systemd, live-root,
-block-devices, journald, dbus, graphics-pci, drm-node, net-dhcp, net-gateway, DONE. `gpu-accel` is SKIP (not
-implemented). `DONE` is PASS only if no check failed. A required SKIP or missing marker fails the run.
+block-devices, journald, dbus, graphics-pci, drm-node, net-dhcp, net-gateway, DONE. `gpu-accel` runs
+`eglinfo` + `vulkaninfo --summary` (`PASS` on hardware GPU accel, `SKIP` on software fallback such as
+`llvmpipe`, `FAIL` if the probe fails or is missing). `DONE` is PASS only if no check failed. A required SKIP or missing marker fails the run.
 
 ## Troubleshooting
 - **"Timeout ... still progressing at stage X"**: usually just slow emulation. Re-run with `--timeout 1800`.

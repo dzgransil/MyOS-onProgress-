@@ -14,7 +14,7 @@ Legend: [x] verified by running it  [~] done, weakly/partly verified  [ ] not st
 - [~] Default "live" entry (quiet splash, no serial): covered only indirectly by the diagnostic entry
 - [x] Shared D-Bus machine-id fixed in `build-rootfs.sh` (`/var/lib/dbus/machine-id -> /etc/machine-id`) with required `dbus` boot self-test (UEFI PASS, BIOS PASS, BIOS `inject-fail` PASS; distinct per-boot IDs verified)  [local, QEMU TCG]
 - [ ] Package pinning (needs snapshot.ubuntu.com, unreachable from the sandbox)   [ ] Bit-for-bit reproducibility: NOT verified
-- [ ] GPU acceleration: NOT tested (`gpu-accel` is SKIP). Only a DRM node was shown to exist.
+- [~] GPU acceleration probe (`gpu-accel`): real `eglinfo` + `vulkaninfo --summary` probe installed and verified in UEFI & BIOS (`SKIP` with measured `llvmpipe` software fallback under `-vga std` TCG; `boot_test.py` also rejects `MISSING`; plain ISO grew from 1.0 GiB to 1.3 GiB / 1,365,979,136 bytes; real HW GPU path not yet tested on physical hardware).  [local, QEMU TCG]
 
 ## M2.1 Secure Boot boot path   (sandbox only; local validation pending)
 - [x] `scripts/build-iso-secureboot.sh` derives `myos-0.1.0-amd64-sb.iso`; plain ISO untouched

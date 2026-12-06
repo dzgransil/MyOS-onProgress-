@@ -39,7 +39,8 @@ APT
     apt-get install -y --no-install-recommends \
       linux-image-generic linux-firmware casper initramfs-tools systemd-sysv systemd-resolved \
       udev dbus iproute2 iputils-ping pciutils usbutils kmod util-linux \
-      netbase isc-dhcp-client less nano locales sudo
+      netbase isc-dhcp-client less nano locales sudo \
+      libgl1-mesa-dri libegl-mesa0 mesa-utils-bin vulkan-tools mesa-vulkan-drivers
     rm -f /usr/sbin/policy-rc.d
     locale-gen en_US.UTF-8
     apt-get clean; rm -rf /var/lib/apt/lists/*'

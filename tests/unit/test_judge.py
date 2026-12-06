@@ -65,6 +65,12 @@ class JudgeTests(unittest.TestCase):
         self.assertFalse(bt.judge(make_log({"dbus": "SKIP skipped"}))[0])
         self.assertFalse(bt.judge(make_log({"dbus": "FAIL broken"}, done="FAIL"))[0])
 
+    def test_optional_pass_ok(self):
+        self.assertTrue(bt.judge(make_log({"gpu-accel": "PASS hw accel"}))[0])
+
+    def test_missing_optional_marker_fails(self):
+        self.assertFalse(bt.judge(make_log(drop=["gpu-accel"]))[0])
+
 
 if __name__ == "__main__":
     unittest.main()

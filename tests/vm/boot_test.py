@@ -40,7 +40,7 @@ def judge(text):
         st, det = results.get(name, ("MISSING", ""))
         required = name in REQUIRED or name == "DONE"
         good = st == "PASS" or (not required and st == "SKIP")
-        if not good and (required or st == "FAIL"):
+        if not good:
             ok = False
         lines.append(f"  {st:8} {name:15} {det}")
     for name, (st, det) in results.items():           # unexpected extra FAILs also fail the run

@@ -74,7 +74,56 @@ t_boot_mode()  {  # informational (always passes): firmware mode, Secure Boot st
   [ -r /sys/kernel/security/lockdown ] && ld=$(tr -d '\n' < /sys/kernel/security/lockdown)
   echo "mode=$mode secureboot=$sb lockdown=${ld// /_}"
 }
-t_accel()      { echo "not tested: no GL/Vulkan probe installed yet (GPU enumeration != acceleration)"; return 77; }
+t_accel() {
+  local egl_bin vk_bin egl_plat egl_out="" egl_rend="" egl_rc=0 vk_out vk_rc=0 vk_summary egl_hw=0 vk_hw=0
+  egl_bin=$(command -v eglinfo || command -v eglinfo.x86_64-linux-gnu || true)
+  [ -n "$egl_bin" ] || { echo "eglinfo binary not found"; return 1; }
+  vk_bin=$(command -v vulkaninfo || true)
+  [ -n "$vk_bin" ] || { echo "vulkaninfo binary not found"; return 1; }
+
+  for egl_plat in gbm surfaceless; do
+    egl_rc=0
+    egl_out=$(timeout 60 env -u DISPLAY -u WAYLAND_DISPLAY "$egl_bin" -p "$egl_plat" -B 2>&1) || egl_rc=$?
+    egl_rend=$(printf '%s\n' "$egl_out" | awk '/OpenGL .*renderer:/{sub(/^[^:]*:[[:space:]]*/, ""); print; exit}')
+    [ -n "$egl_rend" ] && break
+  done
+  [ -n "$egl_rend" ] || { echo "EGL probe failed (rc=$egl_rc on gbm/surfaceless): $egl_out"; return 1; }
+
+  vk_out=$(timeout 60 env -u DISPLAY -u WAYLAND_DISPLAY "$vk_bin" --summary 2>&1) || vk_rc=$?
+  # Pick the first hardware GPU if present; otherwise report the first Vulkan device.
+  vk_summary=$(printf '%s\n' "$vk_out" | awk '
+    /^GPU[0-9]+:/ {
+      if (dn != "") {
+        if (first == "") first = dn " (" dt ")"
+        if (dt ~ /_(INTEGRATED|DISCRETE|VIRTUAL)_GPU$/ && hw == "") hw = dn " (" dt ")"
+      }
+      dt=""; dn=""
+    }
+    /deviceType[[:space:]]*=/ { sub(/^.*=[[:space:]]*/, ""); dt=$0 }
+    /deviceName[[:space:]]*=/ { sub(/^.*=[[:space:]]*/, ""); dn=$0 }
+    END {
+      if (dn != "") {
+        if (first == "") first = dn " (" dt ")"
+        if (dt ~ /_(INTEGRATED|DISCRETE|VIRTUAL)_GPU$/ && hw == "") hw = dn " (" dt ")"
+      }
+      if (hw != "") print "HW:" hw; else if (first != "") print "SW:" first;
+    }
+  ')
+  [ -n "$vk_summary" ] || { echo "Vulkan probe failed (rc=$vk_rc, no device): $vk_out"; return 1; }
+
+  if ! printf '%s' "$egl_rend" | grep -qiE 'llvmpipe|softpipe|swrast|swiftshader'; then
+    egl_hw=1
+  fi
+  case "$vk_summary" in HW:*) vk_hw=1 ;; esac
+  vk_summary=${vk_summary#*:}
+
+  if [ "$egl_hw" -eq 1 ] || [ "$vk_hw" -eq 1 ]; then
+    echo "hardware accel: egl($egl_plat)=$egl_rend; vulkan=$vk_summary"
+    return 0
+  fi
+  echo "software fallback only (no HW accel): egl($egl_plat)=$egl_rend; vulkan=$vk_summary"
+  return 77
+}
 # shellcheck disable=SC2034  # i is only a retry counter
 t_net_lease()  { local i; for i in $(seq 1 30); do
                    ip -4 -o addr show scope global | grep -q inet && { ip -4 -o addr show scope global | awk '{print $2,$4}' | head -1; return 0; }
