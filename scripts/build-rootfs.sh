@@ -59,6 +59,12 @@ ln -sf /run/systemd/resolve/stub-resolv.conf "$RFS/etc/resolv.conf"
 # Enabling units without a running systemd: --root works on a plain directory.
 systemctl --root="$RFS" enable systemd-networkd.service systemd-resolved.service myos-selftest.service >/dev/null
 : > "$RFS/etc/machine-id"
+# Share systemd's runtime-generated machine-id with D-Bus so every boot gets its own ID.
+mkdir -p "$RFS/var/lib/dbus"
+rm -f "$RFS/var/lib/dbus/machine-id"
+ln -s /etc/machine-id "$RFS/var/lib/dbus/machine-id"
+[ -L "$RFS/var/lib/dbus/machine-id" ] && [ "$(readlink "$RFS/var/lib/dbus/machine-id")" = "/etc/machine-id" ] \
+  || die "failed to symlink $RFS/var/lib/dbus/machine-id -> /etc/machine-id"
 
 # Static validation of our unit(s) against the real rootfs (catches typos, missing paths, cycles).
 info "systemd-analyze verify (offline, against rootfs)"

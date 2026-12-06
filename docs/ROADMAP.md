@@ -12,6 +12,7 @@ Legend: [x] verified by running it  [~] done, weakly/partly verified  [ ] not st
 - [x] UEFI and BIOS boot -> systemd -> self-test (10 pass + 1 skip at M2; 11 + 1 skip with the boot-mode check)  [local + sandbox, QEMU TCG]
 - [x] Harness: full-marker DONE detection, no auto-poweroff in test entries, `-vga std`, fault-injection fixture, import-safe unittest suite
 - [~] Default "live" entry (quiet splash, no serial): covered only indirectly by the diagnostic entry
+- [~] Shared D-Bus machine-id fixed in `build-rootfs.sh` (`/var/lib/dbus/machine-id -> /etc/machine-id`) with `dbus` boot self-test added; VM boot validation pending.
 - [ ] Package pinning (needs snapshot.ubuntu.com, unreachable from the sandbox)   [ ] Bit-for-bit reproducibility: NOT verified
 - [ ] GPU acceleration: NOT tested (`gpu-accel` is SKIP). Only a DRM node was shown to exist.
 

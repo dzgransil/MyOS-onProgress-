@@ -33,7 +33,7 @@ No typing into QEMU is needed: the harness drives GRUB over the serial port. Exi
 
 ### Markers (printed by `/usr/local/lib/myos/selftest.sh`)
 `MYOS-TEST <name> <PASS|FAIL|SKIP> <detail>`. Required PASS: os_release, kernel, systemd, live-root,
-block-devices, journald, graphics-pci, drm-node, net-dhcp, net-gateway, DONE. `gpu-accel` is SKIP (not
+block-devices, journald, dbus, graphics-pci, drm-node, net-dhcp, net-gateway, DONE. `gpu-accel` is SKIP (not
 implemented). `DONE` is PASS only if no check failed. A required SKIP or missing marker fails the run.
 
 ## Troubleshooting

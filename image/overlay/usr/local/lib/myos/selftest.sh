@@ -30,6 +30,24 @@ t_live_root()  {  # root must be an overlay whose lower layer is the squashfs fr
 }
 t_block()      { local o; o=$(lsblk -dn -o NAME,SIZE,TYPE) || return 1; [ -n "$o" ] || return 1; echo "$o" | tr '\n' ';'; }
 t_journald()   { systemctl is-active --quiet systemd-journald && journalctl -b --no-pager -q -n 1 >/dev/null && echo "active, journal readable"; }
+t_dbus() {
+  local etc_id dbus_link dbus_id bus_id
+  [ -r /etc/machine-id ] && [ -s /etc/machine-id ] || { echo "/etc/machine-id missing or empty"; return 1; }
+  etc_id=$(tr -d ' \t\n\r' < /etc/machine-id)
+  if ! [[ "$etc_id" =~ ^[0-9a-f]{32}$ ]] || [ "$etc_id" = "00000000000000000000000000000000" ]; then
+    echo "invalid /etc/machine-id: '$etc_id'"; return 1
+  fi
+  [ -L /var/lib/dbus/machine-id ] || { echo "/var/lib/dbus/machine-id is not a symlink"; return 1; }
+  dbus_link=$(readlink /var/lib/dbus/machine-id) || { echo "cannot readlink /var/lib/dbus/machine-id"; return 1; }
+  [ "$dbus_link" = "/etc/machine-id" ] || { echo "/var/lib/dbus/machine-id -> '$dbus_link', expected /etc/machine-id"; return 1; }
+  dbus_id=$(dbus-uuidgen --get 2>&1) || { echo "dbus-uuidgen --get failed: $dbus_id"; return 1; }
+  [ "$dbus_id" = "$etc_id" ] || { echo "dbus-uuidgen ($dbus_id) != /etc/machine-id ($etc_id)"; return 1; }
+  bus_id=$(busctl --system call org.freedesktop.DBus /org/freedesktop/DBus org.freedesktop.DBus GetId 2>&1) || {
+    echo "D-Bus system bus GetId failed: $bus_id"; return 1
+  }
+  systemctl is-active --quiet dbus || { echo "dbus service is not active"; return 1; }
+  echo "machine-id=${etc_id:0:8}.. symlink=/etc/machine-id dbus-getid=${bus_id}"
+}
 t_gpu_pci()    { local o; o=$(lspci) || return 1; echo "$o" | grep -iE 'vga|3d controller|display controller'; }
 t_drm_node()   {  # wait for udev (module autoload) then require a DRM card; report which driver backs it
   udevadm settle --timeout=60 >/dev/null 2>&1 || true
@@ -65,7 +83,7 @@ t_net_gw()     { local gw; gw=$(ip -4 route show default | awk '{print $3; exit}
                  ping -c1 -W3 "$gw" >/dev/null && echo "gateway $gw reachable"; }
 
 for t in os_release:t_os_release kernel:t_kernel boot-mode:t_boot_mode systemd:t_systemd live-root:t_live_root \
-         block-devices:t_block journald:t_journald graphics-pci:t_gpu_pci drm-node:t_drm_node \
+         block-devices:t_block journald:t_journald dbus:t_dbus graphics-pci:t_gpu_pci drm-node:t_drm_node \
          gpu-accel:t_accel net-dhcp:t_net_lease net-gateway:t_net_gw; do
   run "${t%%:*}" "${t#*:}"
 done

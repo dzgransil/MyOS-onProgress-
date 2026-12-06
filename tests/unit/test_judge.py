@@ -59,6 +59,12 @@ class JudgeTests(unittest.TestCase):
         )
         self.assertTrue(bt.judge(noisy)[0])
 
+    def test_dbus_marker_is_required(self):
+        self.assertIn("dbus", bt.REQUIRED)
+        self.assertFalse(bt.judge(make_log(drop=["dbus"]))[0])
+        self.assertFalse(bt.judge(make_log({"dbus": "SKIP skipped"}))[0])
+        self.assertFalse(bt.judge(make_log({"dbus": "FAIL broken"}, done="FAIL"))[0])
+
 
 if __name__ == "__main__":
     unittest.main()

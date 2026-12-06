@@ -18,7 +18,7 @@ Examples:
 import argparse, os, re, shutil, socket, subprocess, sys, tempfile, time
 
 REQUIRED = ["os_release", "kernel", "systemd", "live-root", "block-devices", "journald",
-            "graphics-pci", "drm-node", "net-dhcp", "net-gateway"]
+            "dbus", "graphics-pci", "drm-node", "net-dhcp", "net-gateway"]
 OPTIONAL = ["gpu-accel"]            # allowed to SKIP; must not FAIL
 ENTRIES = {"live": 0, "selftest": 1, "diagnostic": 2, "inject-fail": 3}   # order in grub.cfg
 ANSI = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
