@@ -41,7 +41,8 @@ APT
       udev dbus iproute2 iputils-ping pciutils usbutils kmod util-linux \
       netbase isc-dhcp-client less nano locales sudo \
       libgl1-mesa-dri libegl-mesa0 mesa-utils-bin vulkan-tools mesa-vulkan-drivers \
-      kwin-wayland dbus-user-session libpam-systemd polkitd fonts-dejavu-core \
+      kwin-wayland xwayland foot dbus-user-session libpam-systemd polkitd \
+      pipewire pipewire-pulse wireplumber fonts-dejavu-core \
       qt6-wayland qt6-qpa-plugins qml6-module-qtqml qml6-module-qtqml-models \
       qml6-module-qtqml-workerscript qml6-module-qtquick qml6-module-qtquick-controls \
       qml6-module-qtquick-layouts qml6-module-qtquick-window \
@@ -67,7 +68,7 @@ while IFS= read -r rel; do
     [ -L "$target" ] || chmod go-w "$target"
   fi
 done < <(cd "$ROOT/image/overlay" && find .)
-chmod 0755 "$RFS/usr/local/lib/myos/selftest.sh" "$RFS/usr/local/lib/myos/myos-session.sh" "$RFS/usr/local/bin/myos-shell"
+chmod 0755 "$RFS/usr/local/lib/myos/selftest.sh" "$RFS/usr/local/lib/myos/myos-session.sh" "$RFS/usr/local/bin/myos-shell" "$RFS/usr/local/bin/myos-about"
 ln -sf /run/systemd/resolve/stub-resolv.conf "$RFS/etc/resolv.conf"
 # Enabling units without a running systemd: --root works on a plain directory.
 systemctl --root="$RFS" enable systemd-networkd.service systemd-resolved.service myos-selftest.service myos-wayland.service >/dev/null

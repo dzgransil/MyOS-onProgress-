@@ -1,15 +1,17 @@
 #!/usr/bin/env python3
-"""Boot a MyOS ISO to the M3 Wayland desktop session and verify it with an automated screenshot.
+"""Boot a MyOS ISO to the M3 Wayland desktop session and verify it with automated screenshots.
 
 Boots the 'desktop' GRUB entry (graphical.target + serial console) in a disposable
 QEMU VM with no writable disk, waits for 'MYOS-SHELL READY', captures the scanout
-framebuffer via QEMU monitor 'screendump', saves PNG + PPM artifacts, and verifies
-non-vacuous visual assertions (resolution, color diversity, desktop vs bottom Aero panel).
+framebuffer via QEMU monitor 'screendump', validates visual layout, and (by default)
+clicks the MyOS Start launcher and System Info app via usb-tablet pointer events to
+verify live Wayland client interaction.
 
-Import-safe; pure parsing/judging functions are covered by tests/unit/test_desktop.py.
+Import-safe; pure parsing/judging/diffing helpers are covered by tests/unit/test_desktop.py.
 """
 import argparse
 import importlib.util
+import json
 import os
 import re
 import shutil
@@ -139,39 +141,166 @@ def judge_desktop_screenshot(width: int, height: int, rgb: bytes):
     return (not reasons), reasons
 
 
-def _capture_screendump(mon_sock: str, ppm_path: str, timeout_s: float = 20.0):
-    with socket.socket(socket.AF_UNIX) as mon:
-        mon.settimeout(5.0)
-        mon.connect(mon_sock)
-        # Drain banner
-        try:
-            mon.recv(4096)
-        except socket.timeout:
-            pass
-        mon.sendall(f"screendump {ppm_path}\n".encode("utf-8"))
-        deadline = time.time() + timeout_s
-        last_size = -1
-        stable = 0
-        while time.time() < deadline:
-            if os.path.exists(ppm_path):
-                sz = os.path.getsize(ppm_path)
-                if sz > 100 and sz == last_size:
-                    stable += 1
-                    if stable >= 2:
-                        return
-                else:
-                    stable = 0
-                    last_size = sz
-            time.sleep(0.25)
+def ui_click_coords(width: int, height: int, target: str):
+    """Return pixel (x, y) coordinates for interactive targets in Main.qml."""
+    if target == "start_pill":
+        return 60, max(0, height - 24)
+    if target == "sysinfo_item":
+        return 167, max(0, height - 191)
+    raise ValueError(f"Unknown UI target: {target!r}")
+
+
+def qemu_abs_coords(px: int, py: int, width: int, height: int):
+    """Scale pixel (px, py) to QEMU usb-tablet absolute axis values (0..32767)."""
+    qx = max(0, min(32767, round(px * 32767 / max(1, width - 1))))
+    qy = max(0, min(32767, round(py * 32767 / max(1, height - 1))))
+    return qx, qy
+
+
+def screenshots_differ(rgb_a: bytes, rgb_b: bytes, min_changed_fraction: float = 0.005, step: int = 8):
+    """Return (changed, fraction) verifying two equal-size RGB buffers visibly differ."""
+    if len(rgb_a) != len(rgb_b) or len(rgb_a) < 3:
+        return False, 0.0
+    total = changed = 0
+    stride = step * 3
+    for off in range(0, len(rgb_a) - 2, stride):
+        total += 1
+        delta = abs(rgb_a[off] - rgb_b[off]) + abs(rgb_a[off + 1] - rgb_b[off + 1]) + abs(rgb_a[off + 2] - rgb_b[off + 2])
+        if delta > 24:
+            changed += 1
+    frac = changed / max(1, total)
+    return frac >= min_changed_fraction, frac
+
+
+def _qmp_call(qmp_sock: str, execute: str, arguments: dict | None = None):
+    with socket.socket(socket.AF_UNIX) as qmp:
+        qmp.settimeout(10.0)
+        qmp.connect(qmp_sock)
+        f = qmp.makefile("rw", encoding="utf-8", buffering=1)
+        f.readline()  # greeting
+        f.write(json.dumps({"execute": "qmp_capabilities"}) + "\n")
+        while True:
+            msg = json.loads(f.readline())
+            if "return" in msg or "error" in msg:
+                break
+        req = {"execute": execute}
+        if arguments is not None:
+            req["arguments"] = arguments
+        f.write(json.dumps(req) + "\n")
+        while True:
+            msg = json.loads(f.readline())
+            if "event" in msg:
+                continue
+            if "error" in msg:
+                raise RuntimeError(f"QMP {execute} failed: {msg['error']}")
+            return msg.get("return")
+
+
+def _click_point(qmp_sock: str, px: int, py: int, width: int, height: int):
+    qx, qy = qemu_abs_coords(px, py, width, height)
+    _qmp_call(qmp_sock, "input-send-event", {"events": [
+        {"type": "abs", "data": {"axis": "x", "value": qx}},
+        {"type": "abs", "data": {"axis": "y", "value": qy}},
+    ]})
+    time.sleep(0.4)
+    _qmp_call(qmp_sock, "input-send-event", {"events": [
+        {"type": "btn", "data": {"down": True, "button": "left"}},
+    ]})
+    time.sleep(0.2)
+    _qmp_call(qmp_sock, "input-send-event", {"events": [
+        {"type": "btn", "data": {"down": False, "button": "left"}},
+    ]})
+    time.sleep(0.3)
+
+
+def _capture_screendump(qmp_sock: str, ppm_path: str, timeout_s: float = 20.0):
+    if os.path.exists(ppm_path):
+        os.remove(ppm_path)
+    _qmp_call(qmp_sock, "screendump", {"filename": ppm_path})
+    deadline = time.time() + timeout_s
+    last_size = -1
+    stable = 0
+    while time.time() < deadline:
+        if os.path.exists(ppm_path):
+            sz = os.path.getsize(ppm_path)
+            if sz > 100 and sz == last_size:
+                stable += 1
+                if stable >= 2:
+                    return
+            else:
+                stable = 0
+                last_size = sz
+        time.sleep(0.25)
     raise TimeoutError(f"QEMU screendump did not complete within {timeout_s}s")
+
+
+def _wait_for_serial(sock, logf, buf_ref, marker: str, timeout_s: float):
+    deadline = time.time() + timeout_s
+    while time.time() < deadline:
+        try:
+            d = sock.recv(4096).decode("utf-8", "replace")
+        except socket.timeout:
+            d = ""
+        except OSError:
+            return False
+        if d:
+            buf_ref[0] += d
+            logf.write(d)
+            logf.flush()
+        if marker in bt.ANSI.sub("", buf_ref[0]):
+            return True
+    return False
+
+
+def _save_shot(mon_sock: str, ppm_tmp: str, png_path: str):
+    _capture_screendump(mon_sock, ppm_tmp)
+    ppm_data = open(ppm_tmp, "rb").read()
+    w, h, rgb = parse_ppm(ppm_data)
+    open(png_path, "wb").write(encode_png(w, h, rgb))
+    shutil.copyfile(ppm_tmp, os.path.splitext(png_path)[0] + ".ppm")
+    return w, h, rgb
+
+
+def _verify_interactive(qmp_sock: str, ppm_tmp: str, screenshot_base: str, sock, logf, buf_ref, w: int, h: int, idle_rgb: bytes):
+    sx, sy = ui_click_coords(w, h, "start_pill")
+    _click_point(qmp_sock, sx, sy, w, h)
+    if not _wait_for_serial(sock, logf, buf_ref, "MYOS-SHELL LAUNCHER open=true", 45.0):
+        try:
+            _save_shot(qmp_sock, ppm_tmp, os.path.splitext(screenshot_base)[0] + "-click-fail.png")
+        except Exception:
+            pass
+        return False, "clicking Start pill did not trigger MYOS-SHELL LAUNCHER open=true"
+    time.sleep(1.5)
+    launcher_png = os.path.splitext(screenshot_base)[0] + "-launcher.png"
+    _, _, launcher_rgb = _save_shot(qmp_sock, ppm_tmp, launcher_png)
+    changed, frac = screenshots_differ(idle_rgb, launcher_rgb)
+    if not changed:
+        return False, f"launcher screenshot unchanged vs idle desktop (diff={frac:.4f})"
+
+    ix, iy = ui_click_coords(w, h, "sysinfo_item")
+    _click_point(qmp_sock, ix, iy, w, h)
+    if not _wait_for_serial(sock, logf, buf_ref, "MYOS-APP READY app=myos-about", 60.0):
+        try:
+            _save_shot(qmp_sock, ppm_tmp, os.path.splitext(screenshot_base)[0] + "-app-fail.png")
+        except Exception:
+            pass
+        return False, "clicking System Info did not launch MYOS-APP READY app=myos-about"
+    time.sleep(1.5)
+    app_png = os.path.splitext(screenshot_base)[0] + "-app.png"
+    _, _, app_rgb = _save_shot(qmp_sock, ppm_tmp, app_png)
+    changed2, frac2 = screenshots_differ(launcher_rgb, app_rgb)
+    if not changed2:
+        return False, f"app screenshot unchanged vs launcher (diff={frac2:.4f})"
+    return True, f"interactive launcher ({frac:.3f}) + myos-about ({frac2:.3f}) verified"
 
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("iso")
     ap.add_argument("--bios", action="store_true")
-    ap.add_argument("--timeout", type=int, default=1500)
-    ap.add_argument("--idle-timeout", type=int, default=420)
+    ap.add_argument("--no-interactive", action="store_true")
+    ap.add_argument("--timeout", type=int, default=1800)
+    ap.add_argument("--idle-timeout", type=int, default=600)
     ap.add_argument("--mem", type=int, default=2048)
     ap.add_argument("--log", default="build/out/desktop-test.log")
     ap.add_argument("--screenshot", default="build/out/desktop-screenshot.png")
@@ -200,8 +329,9 @@ def main():
             "qemu-system-x86_64", "-m", str(a.mem), "-smp", "1", "-display", "none",
             "-machine", "q35", "-drive", f"file={a.iso},media=cdrom,readonly=on", "-boot", "d",
             "-netdev", "user,id=n0", "-device", "virtio-net-pci,netdev=n0", "-vga", "std",
+            "-device", "qemu-xhci", "-device", "usb-tablet",
             "-no-reboot", "-serial", f"unix:{sock},server=on,wait=off",
-            "-monitor", f"unix:{mon_sock},server=on,wait=off",
+            "-qmp", f"unix:{mon_sock},server=on,wait=off",
         ]
         if kvm:
             cmd += ["-enable-kvm", "-cpu", "host"]
@@ -258,13 +388,19 @@ def main():
         elapsed = time.time() - t0
         if verdict is None:
             time.sleep(2.5)
-            _capture_screendump(mon_sock, ppm_tmp)
-            ppm_data = open(ppm_tmp, "rb").read()
-            w, h, rgb = parse_ppm(ppm_data)
-            open(a.screenshot, "wb").write(encode_png(w, h, rgb))
-            shutil.copyfile(ppm_tmp, os.path.splitext(a.screenshot)[0] + ".ppm")
+            w, h, rgb = _save_shot(mon_sock, ppm_tmp, a.screenshot)
             ok, why = judge_desktop_screenshot(w, h, rgb)
-            print(f"elapsed {elapsed:.0f}s ({reason}); mode={'BIOS' if a.bios else 'UEFI'}; screenshot={a.screenshot} ({w}x{h})")
+            inter_msg = "skipped"
+            if ok and not a.no_interactive:
+                buf_ref = [buf]
+                ok, inter_msg = _verify_interactive(mon_sock, ppm_tmp, a.screenshot, s, logf, buf_ref, w, h, rgb)
+                if not ok:
+                    why.append(inter_msg)
+            elapsed = time.time() - t0
+            print(
+                f"elapsed {elapsed:.0f}s ({reason}); mode={'BIOS' if a.bios else 'UEFI'}; "
+                f"screenshot={a.screenshot} ({w}x{h}); interactive={inter_msg}"
+            )
             print("RESULT:", "PASS" if ok else "FAIL", "" if ok else "- " + "; ".join(why))
             return 0 if ok else 1
         if proc and proc.poll() is None and verdict is not None:

@@ -1,0 +1,18 @@
+[1]
+Description=MyOS Shell Desktop Layer
+below=true
+belowrule=2
+noborder=true
+noborderrule=2
+skippager=true
+skippagerrule=2
+skipswitcher=true
+skipswitcherrule=2
+skiptaskbar=true
+skiptaskbarrule=2
+wmclass=myos-shell
+wmclassmatch=1
+
+[General]
+count=1
+rules=1

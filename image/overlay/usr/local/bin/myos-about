@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""Standalone Qt6/QML System Info window launched from the MyOS Aero shell."""
+import glob
+import os
+import platform
+import signal
+import sys
+
+from PyQt6.QtCore import QObject, QUrl, pyqtProperty, pyqtSlot
+from PyQt6.QtGui import QGuiApplication
+from PyQt6.QtQuick import QQuickView
+
+QML_PATH = "/usr/local/share/myos/shell/About.qml"
+
+
+def _read_os_field(key: str, default: str) -> str:
+    try:
+        for line in open("/etc/os-release", encoding="utf-8"):
+            if line.startswith(key + "="):
+                return line.split("=", 1)[1].strip().strip('"')
+    except OSError:
+        pass
+    return default
+
+
+def _read_uptime() -> str:
+    try:
+        secs = int(float(open("/proc/uptime", encoding="utf-8").read().split()[0]))
+        mins, rem = divmod(secs, 60)
+        hrs, mins = divmod(mins, 60)
+        return f"{hrs}h {mins}m {rem}s"
+    except (OSError, ValueError):
+        return "unknown"
+
+
+def _read_mem() -> str:
+    vals = {}
+    try:
+        for line in open("/proc/meminfo", encoding="utf-8"):
+            parts = line.split()
+            if len(parts) >= 2 and parts[0] in ("MemTotal:", "MemAvailable:"):
+                vals[parts[0][:-1]] = int(parts[1]) // 1024
+        if "MemTotal" in vals and "MemAvailable" in vals:
+            return f"{vals['MemAvailable']} MiB free / {vals['MemTotal']} MiB total"
+    except (OSError, ValueError):
+        pass
+    return "unknown"
+
+
+def _read_drm() -> str:
+    render_nodes = sorted(glob.glob("/dev/dri/renderD*"))
+    drv_link = "/sys/class/drm/card0/device/driver"
+    drv = os.path.basename(os.readlink(drv_link)) if os.path.islink(drv_link) else "none"
+    accel = "render-node present" if render_nodes else "software fallback"
+    return f"card0 ({drv}, {accel})"
+
+
+def _read_net() -> str:
+    states = []
+    for p in sorted(glob.glob("/sys/class/net/*")):
+        name = os.path.basename(p)
+        if name == "lo":
+            continue
+        try:
+            st = open(os.path.join(p, "operstate"), encoding="utf-8").read().strip()
+        except OSError:
+            st = "unknown"
+        states.append(f"{name}:{st}")
+    return ", ".join(states) if states else "none"
+
+
+def _read_audio() -> str:
+    rt = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+    pw = os.path.exists(os.path.join(rt, "pipewire-0"))
+    pulse = os.path.exists(os.path.join(rt, "pulse", "native"))
+    if pw and pulse:
+        return "PipeWire + pipewire-pulse active"
+    if pw:
+        return "PipeWire active"
+    return "Standby (no user PipeWire socket)"
+
+
+class AboutBridge(QObject):
+    def __init__(self, app: QGuiApplication):
+        super().__init__()
+        self._app = app
+
+    @pyqtProperty(str, constant=True)
+    def osInfo(self) -> str:
+        return _read_os_field("PRETTY_NAME", "MyOS 0.1.0")
+
+    @pyqtProperty(str, constant=True)
+    def kernelInfo(self) -> str:
+        return f"{platform.release()} ({platform.machine()})"
+
+    @pyqtProperty(str, constant=True)
+    def memInfo(self) -> str:
+        return _read_mem()
+
+    @pyqtProperty(str, constant=True)
+    def uptimeInfo(self) -> str:
+        return _read_uptime()
+
+    @pyqtProperty(str, constant=True)
+    def graphicsInfo(self) -> str:
+        return f"{_read_drm()} • Qt={self._app.platformName()}"
+
+    @pyqtProperty(str, constant=True)
+    def networkInfo(self) -> str:
+        return _read_net()
+
+    @pyqtProperty(str, constant=True)
+    def audioInfo(self) -> str:
+        return _read_audio()
+
+    @pyqtSlot()
+    def closeWindow(self):
+        self._app.quit()
+
+
+def main():
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+    signal.signal(signal.SIGTERM, signal.SIG_DFL)
+
+    app = QGuiApplication(sys.argv)
+    app.setApplicationName("myos-about")
+    app.setDesktopFileName("myos-about")
+
+    bridge = AboutBridge(app)
+    view = QQuickView()
+    view.setTitle("About MyOS")
+    view.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
+    view.rootContext().setContextProperty("aboutBridge", bridge)
+
+    reported = {"done": False}
+
+    def on_frame_swapped():
+        if reported["done"]:
+            return
+        reported["done"] = True
+        sz = view.size()
+        print(
+            f"MYOS-APP READY app=myos-about backend={app.platformName()} screen={sz.width()}x{sz.height()}",
+            file=sys.stderr,
+            flush=True,
+        )
+
+    view.frameSwapped.connect(on_frame_swapped)
+    view.setSource(QUrl.fromLocalFile(QML_PATH))
+    if view.status() == QQuickView.Status.Error:
+        for err in view.errors():
+            print(f"QML ERROR: {err.toString()}", file=sys.stderr, flush=True)
+        return 1
+
+    view.resize(680, 440)
+    view.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

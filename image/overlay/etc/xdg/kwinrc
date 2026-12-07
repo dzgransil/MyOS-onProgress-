@@ -1,0 +1,14 @@
+[Desktops]
+Number=1
+Rows=1
+
+[Effect-blur]
+BlurStrength=10
+NoiseStrength=0
+
+[Plugins]
+blurEnabled=true
+
+[Windows]
+FocusPolicy=ClickToFocus
+Placement=Centered

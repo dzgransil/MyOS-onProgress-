@@ -82,6 +82,30 @@ class DesktopScreenshotTests(unittest.TestCase):
         self.assertFalse(ok)
         self.assertTrue(any("panel" in r for r in reasons))
 
+    def test_screenshots_differ_and_click_coords(self):
+        dt = _load_desktop()
+        _, _, base = dt.parse_ppm(_make_ppm(800, 600, _aero_pixel))
+        # Identical frames must not pass diff check
+        changed_same, frac_same = dt.screenshots_differ(base, base)
+        self.assertFalse(changed_same)
+        self.assertEqual(frac_same, 0.0)
+
+        # Draw a launcher box at bottom-left like Main.qml popup
+        def _with_popup(x, y):
+            if 12 <= x <= 322 and 332 <= y <= 542:
+                return (240, 245, 250)
+            return _aero_pixel(x, y)
+
+        _, _, popup = dt.parse_ppm(_make_ppm(800, 600, _with_popup))
+        changed_open, frac_open = dt.screenshots_differ(base, popup)
+        self.assertTrue(changed_open)
+        self.assertGreater(frac_open, 0.05)
+
+        sx, sy = dt.ui_click_coords(1280, 800, "start_pill")
+        self.assertEqual((sx, sy), (60, 776))
+        qx, qy = dt.qemu_abs_coords(sx, sy, 1280, 800)
+        self.assertTrue(0 < qx < 32767 and 0 < qy < 32767)
+
 
 if __name__ == "__main__":
     unittest.main()

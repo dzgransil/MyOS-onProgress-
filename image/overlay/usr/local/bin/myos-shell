@@ -1,14 +1,115 @@
 #!/usr/bin/env python3
-"""Minimal Qt6/QML Aero panel shell for the MyOS M3 Wayland vertical slice."""
+"""Qt6/QML Aero desktop shell for the MyOS Wayland session."""
+import glob
 import os
 import signal
+import subprocess
 import sys
 
-from PyQt6.QtCore import QTimer, QUrl, Qt
+from PyQt6.QtCore import QObject, QTimer, QUrl, Qt, pyqtProperty, pyqtSignal, pyqtSlot
 from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtQuick import QQuickView
 
 QML_PATH = "/usr/local/share/myos/shell/Main.qml"
+
+ALLOWED_APPS = {
+    "myos-about": ["/usr/local/bin/myos-about"],
+    "foot": ["/usr/bin/foot"],
+}
+
+
+def _read_net_summary() -> str:
+    """Return a short interface status string from /sys/class/net."""
+    up = []
+    for path in sorted(glob.glob("/sys/class/net/*")):
+        iface = os.path.basename(path)
+        if iface == "lo":
+            continue
+        try:
+            state = open(os.path.join(path, "operstate"), encoding="utf-8").read().strip()
+        except OSError:
+            state = "unknown"
+        if state == "up":
+            up.append(iface)
+    if up:
+        return f"Net: {up[0]} up"
+    return "Net: down"
+
+
+def _read_audio_summary() -> str:
+    """Report whether the user PipeWire or Pulse socket is present."""
+    runtime = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
+    if os.path.exists(os.path.join(runtime, "pipewire-0")):
+        return "Audio: PipeWire"
+    if os.path.exists(os.path.join(runtime, "pulse", "native")):
+        return "Audio: Pulse"
+    return "Audio: standby"
+
+
+def _read_os_pretty_name() -> str:
+    try:
+        for line in open("/etc/os-release", encoding="utf-8"):
+            if line.startswith("PRETTY_NAME="):
+                return line.split("=", 1)[1].strip().strip('"')
+    except OSError:
+        pass
+    return "MyOS 0.1.0"
+
+
+class ShellBridge(QObject):
+    """Bridge exposed to Main.qml for app launching and live tray status."""
+
+    statusChanged = pyqtSignal()
+
+    def __init__(self, backend_name: str):
+        super().__init__()
+        self._backend = backend_name
+        self._os_name = _read_os_pretty_name()
+        self._net = _read_net_summary()
+        self._audio = _read_audio_summary()
+        self._children = []
+
+    @pyqtProperty(str, constant=True)
+    def osName(self) -> str:
+        return self._os_name
+
+    @pyqtProperty(str, constant=True)
+    def backendSummary(self) -> str:
+        mode = "QPainter/Software" if os.environ.get("KWIN_COMPOSE") == "Q" else "OpenGL"
+        return f"KWin Wayland ({self._backend}, {mode})"
+
+    @pyqtProperty(str, notify=statusChanged)
+    def netSummary(self) -> str:
+        return self._net
+
+    @pyqtProperty(str, notify=statusChanged)
+    def audioSummary(self) -> str:
+        return self._audio
+
+    @pyqtSlot()
+    def refreshStatus(self):
+        self._net = _read_net_summary()
+        self._audio = _read_audio_summary()
+        self.statusChanged.emit()
+
+    @pyqtSlot(bool)
+    def notifyLauncher(self, opened: bool):
+        print(f"MYOS-SHELL LAUNCHER open={str(opened).lower()}", file=sys.stderr, flush=True)
+
+    @pyqtSlot(str)
+    def launchApp(self, app_id: str):
+        cmd = ALLOWED_APPS.get(app_id)
+        if not cmd or not os.path.exists(cmd[0]):
+            print(f"MYOS-SHELL LAUNCH-ERR app={app_id} missing", file=sys.stderr, flush=True)
+            return
+        # Reap finished children so repeated launches do not leave zombies.
+        self._children = [p for p in self._children if p.poll() is None]
+        try:
+            proc = subprocess.Popen(cmd, start_new_session=True)
+            self._children.append(proc)
+            print(f"MYOS-SHELL LAUNCH app={app_id} pid={proc.pid}", file=sys.stderr, flush=True)
+        except OSError as exc:
+            print(f"MYOS-SHELL LAUNCH-ERR app={app_id} err={exc}", file=sys.stderr, flush=True)
 
 
 def main():
@@ -16,11 +117,15 @@ def main():
     signal.signal(signal.SIGTERM, signal.SIG_DFL)
 
     app = QGuiApplication(sys.argv)
-    app.setApplicationName("MyOS Shell")
+    app.setApplicationName("myos-shell")
+    app.setDesktopFileName("myos-shell")
 
+    bridge = ShellBridge(app.platformName())
     view = QQuickView()
+    view.setTitle("MyOS Desktop")
     view.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
     view.setFlags(Qt.WindowType.FramelessWindowHint)
+    view.rootContext().setContextProperty("shellBridge", bridge)
 
     reported = {"done": False}
 
@@ -46,12 +151,20 @@ def main():
     if screen is not None:
         view.setGeometry(screen.geometry())
     view.showFullScreen()
-    print(f"MYOS-SHELL SHOW backend={app.platformName()} size={view.size().width()}x{view.size().height()}", file=sys.stderr, flush=True)
+    print(
+        f"MYOS-SHELL SHOW backend={app.platformName()} size={view.size().width()}x{view.size().height()}",
+        file=sys.stderr,
+        flush=True,
+    )
 
     def on_heartbeat():
         if not reported["done"]:
             sz = view.size()
-            print(f"MYOS-SHELL WAIT exposed={view.isExposed()} visible={view.isVisible()} size={sz.width()}x{sz.height()}", file=sys.stderr, flush=True)
+            print(
+                f"MYOS-SHELL WAIT exposed={view.isExposed()} visible={view.isVisible()} size={sz.width()}x{sz.height()}",
+                file=sys.stderr,
+                flush=True,
+            )
 
     QTimer.singleShot(20000, on_heartbeat)
     return app.exec()

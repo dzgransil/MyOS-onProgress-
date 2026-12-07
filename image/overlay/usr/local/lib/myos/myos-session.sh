@@ -21,6 +21,7 @@ fi
 
 exec kwin_wayland \
   --drm \
+  --xwayland \
   --no-lockscreen \
   --no-kactivities \
   --exit-with-session="/usr/local/bin/myos-shell"

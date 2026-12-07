@@ -121,6 +121,7 @@ def main():
                 for _ in range(want): s.send(b"\x1b[B"); time.sleep(0.4)   # Down x N
                 s.send(b"\r"); sent = True
                 print(f"[{menu_at:.0f}s] GRUB menu seen; selected entry '{a.entry}'")
+            if "Kernel panic - not syncing" in clean: reason = "guest kernel panic"; verdict = 1; break
             if re.search(r"MYOS-TEST DONE (?:PASS|FAIL)\b", clean): reason = "complete DONE marker"; verdict = None; break
             if a.entry not in ("selftest", "inject-fail") and re.search(r"Reached target .*multi-user", clean):
                 reason = "multi-user reached (non-selftest entry)"; verdict = None; break
