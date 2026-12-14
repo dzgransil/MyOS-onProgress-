@@ -196,7 +196,7 @@ def main():
             print(f"QML ERROR: {err.toString()}", file=sys.stderr, flush=True)
         return 1
 
-    view.resize(760, 560)
+    view.resize(820, 560)
     view.show()
     return app.exec()
 

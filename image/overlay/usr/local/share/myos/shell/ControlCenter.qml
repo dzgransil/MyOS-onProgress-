@@ -3,12 +3,16 @@ import QtQuick.Layouts
 
 Rectangle {
     id: ccRoot
-    width: 760
+    width: 820
     height: 560
-    color: "#0e2238"
+    radius: 16
+    color: theme.glassSurfaceStrong
     border.width: 1
-    border.color: "#80bae6fd"
+    border.color: theme.glassRim
 
+    Theme { id: theme }
+
+    property int activeTab: 0
     property string selectedTz: typeof ccBridge !== "undefined" ? ccBridge.timezone : "UTC"
     property string selectedPower: typeof ccBridge !== "undefined" ? ccBridge.powerProfile : "balanced"
 
@@ -21,274 +25,469 @@ Rectangle {
         }
     }
 
+    // Specular rim top highlight
     Rectangle {
-        id: headerBar
+        anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+        anchors.leftMargin: 16; anchors.rightMargin: 16; height: 1
+        color: theme.specularHighlight
+    }
+
+    // Stitch Aero Window Titlebar
+    Rectangle {
+        id: titleBar
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.top: parent.top
-        height: 68
-        gradient: Gradient {
-            GradientStop { position: 0.0; color: "#1d5b8c" }
-            GradientStop { position: 1.0; color: "#113252" }
-        }
+        height: 60
+        radius: 16
+        color: theme.glassSurfaceLow
 
-        Column {
-            anchors.verticalCenter: parent.verticalCenter
+        Rectangle {
             anchors.left: parent.left
-            anchors.leftMargin: 22
-            spacing: 2
-
-            Text {
-                text: "MyOS Control Center"
-                color: "#f0f9ff"
-                font.family: "DejaVu Sans"
-                font.pixelSize: 19
-                font.bold: true
-            }
-            Text {
-                text: "Privileged settings over org.myos.System1 (Polkit + JSON Schema + Audit)"
-                color: "#bae6fd"
-                font.family: "DejaVu Sans"
-                font.pixelSize: 11
-            }
+            anchors.right: parent.right
+            anchors.bottom: parent.bottom
+            height: 16
+            color: theme.glassSurfaceLow
         }
 
         Rectangle {
+            anchors.left: parent.left
             anchors.right: parent.right
-            anchors.rightMargin: 18
-            anchors.verticalCenter: parent.verticalCenter
-            width: 84
-            height: 30
-            radius: 7
-            color: closeArea.containsMouse ? "#38bdf8" : "#28ffffff"
-            border.width: 1
-            border.color: "#66ffffff"
+            anchors.bottom: parent.bottom
+            height: 1
+            color: theme.outlineVariant
+        }
 
-            Text {
-                anchors.centerIn: parent
-                text: "Close"
-                color: "#ffffff"
-                font.family: "DejaVu Sans"
-                font.pixelSize: 12
-                font.bold: true
+        RowLayout {
+            anchors.fill: parent
+            anchors.leftMargin: 20
+            anchors.rightMargin: 18
+            spacing: 12
+
+            Rectangle {
+                width: 32
+                height: 32
+                radius: 10
+                color: theme.primaryContainer
+                Text {
+                    anchors.centerIn: parent
+                    text: "S"
+                    color: theme.textOnPrimaryContainer
+                    font.family: theme.fontDisplay
+                    font.pixelSize: 15
+                    font.bold: true
+                }
             }
-            MouseArea {
-                id: closeArea
-                anchors.fill: parent
-                hoverEnabled: true
-                onClicked: if (typeof ccBridge !== "undefined") ccBridge.closeWindow()
+
+            Column {
+                spacing: 1
+                Text {
+                    text: "Settings"
+                    color: theme.textOnSurface
+                    font.family: theme.fontDisplay
+                    font.pixelSize: 16
+                    font.bold: true
+                }
+                Text {
+                    text: "org.myos.System1  \u2022  Polkit + JSON Schema + Audit"
+                    color: theme.secondary
+                    font.family: theme.fontMono
+                    font.pixelSize: 11
+                }
+            }
+
+            Item { Layout.fillWidth: true }
+
+            Rectangle {
+                width: 78
+                height: 32
+                radius: 16
+                color: closeArea.containsMouse ? theme.error : theme.errorContainer
+                Text {
+                    anchors.centerIn: parent
+                    text: "Close"
+                    color: closeArea.containsMouse ? "#690005" : theme.error
+                    font.family: theme.fontBody
+                    font.pixelSize: 12
+                    font.bold: true
+                }
+                MouseArea {
+                    id: closeArea
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onClicked: if (typeof ccBridge !== "undefined") ccBridge.closeWindow()
+                }
             }
         }
     }
 
-    ColumnLayout {
+    // Split Body: Left Pill Navigation Rail + Right Settings Content
+    RowLayout {
         anchors.left: parent.left
         anchors.right: parent.right
-        anchors.top: headerBar.bottom
+        anchors.top: titleBar.bottom
         anchors.bottom: footerBar.top
-        anchors.margins: 20
-        spacing: 12
+        spacing: 0
 
-        // Hostname Card
+        // Left Navigation Rail
         Rectangle {
-            Layout.fillWidth: true
-            height: 54
-            radius: 8
-            color: "#1affffff"
-            border.width: 1
-            border.color: "#28ffffff"
+            Layout.preferredWidth: 215
+            Layout.fillHeight: true
+            color: theme.glassSurfaceLow
 
-            RowLayout {
+            Rectangle {
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.bottom: parent.bottom
+                width: 1
+                color: theme.outlineVariant
+            }
+
+            ColumnLayout {
+                anchors.left: parent.left
+                anchors.right: parent.right
+                anchors.top: parent.top
+                anchors.margins: 16
+                spacing: 6
+
+                Repeater {
+                    model: [
+                        { idx: 0, label: "System & Identity" },
+                        { idx: 1, label: "Network & Audio" },
+                        { idx: 2, label: "Security & Audit" },
+                        { idx: 3, label: "Appearance & Aero" }
+                    ]
+
+                    delegate: Rectangle {
+                        Layout.fillWidth: true
+                        height: 38
+                        radius: 19
+                        color: ccRoot.activeTab === modelData.idx ? theme.primary : (navArea.containsMouse ? theme.surfaceHigh : "transparent")
+
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            anchors.left: parent.left
+                            anchors.leftMargin: 16
+                            text: modelData.label
+                            color: ccRoot.activeTab === modelData.idx ? theme.textOnPrimary : theme.textOnSurfaceVariant
+                            font.family: theme.fontBody
+                            font.pixelSize: 13
+                            font.bold: ccRoot.activeTab === modelData.idx
+                        }
+
+                        MouseArea {
+                            id: navArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onClicked: ccRoot.activeTab = modelData.idx
+                        }
+                    }
+                }
+            }
+        }
+
+        // Right Content Pane
+        Item {
+            Layout.fillWidth: true
+            Layout.fillHeight: true
+
+            // Tab 0: System & Identity (Default Active)
+            ColumnLayout {
+                visible: ccRoot.activeTab === 0
                 anchors.fill: parent
-                anchors.leftMargin: 14
-                anchors.rightMargin: 14
-                spacing: 12
+                anchors.margins: 22
+                spacing: 14
+
+                Column {
+                    spacing: 2
+                    Text {
+                        text: "System & Identity"
+                        color: theme.textOnSurface
+                        font.family: theme.fontDisplay
+                        font.pixelSize: 20
+                        font.bold: true
+                    }
+                    Text {
+                        text: "Configure hostname, timezone, and power governor through the privileged Rust daemon."
+                        color: theme.textOnSurfaceVariant
+                        font.family: theme.fontBody
+                        font.pixelSize: 12
+                    }
+                }
+
+                // Grouped Setting Card
+                Rectangle {
+                    Layout.fillWidth: true
+                    height: 196
+                    radius: 20
+                    color: theme.glassCard
+                    border.width: 1
+                    border.color: theme.outlineVariant
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: 16
+                        spacing: 12
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 12
+                            Text {
+                                Layout.preferredWidth: 115
+                                text: "Hostname"
+                                color: theme.textOnSurface
+                                font.family: theme.fontBody
+                                font.pixelSize: 13
+                                font.bold: true
+                            }
+                            Rectangle {
+                                Layout.fillWidth: true
+                                height: 36
+                                radius: 12
+                                color: theme.surfaceLowest
+                                border.width: 1
+                                border.color: hostnameInput.activeFocus ? theme.primary : theme.outlineVariant
+
+                                TextInput {
+                                    id: hostnameInput
+                                    anchors.fill: parent
+                                    anchors.leftMargin: 12
+                                    anchors.rightMargin: 12
+                                    verticalAlignment: TextInput.AlignVCenter
+                                    text: typeof ccBridge !== "undefined" ? ccBridge.hostname : "myos"
+                                    color: theme.textOnSurface
+                                    font.family: theme.fontMono
+                                    font.pixelSize: 13
+                                    maximumLength: 63
+                                }
+                            }
+                        }
+
+                        Rectangle { Layout.fillWidth: true; height: 1; color: theme.outlineVariant }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            Text {
+                                Layout.preferredWidth: 115
+                                text: "Timezone"
+                                color: theme.textOnSurface
+                                font.family: theme.fontBody
+                                font.pixelSize: 13
+                                font.bold: true
+                            }
+                            Repeater {
+                                model: ["UTC", "America/New_York", "Europe/London", "Asia/Kolkata"]
+                                delegate: Rectangle {
+                                    height: 30
+                                    width: tzTxt.implicitWidth + 18
+                                    radius: 15
+                                    color: ccRoot.selectedTz === modelData ? theme.primary : theme.surfaceHighest
+                                    Text {
+                                        id: tzTxt
+                                        anchors.centerIn: parent
+                                        text: modelData
+                                        color: ccRoot.selectedTz === modelData ? theme.textOnPrimary : theme.textOnSurface
+                                        font.family: theme.fontBody
+                                        font.pixelSize: 11
+                                        font.bold: ccRoot.selectedTz === modelData
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        onClicked: ccRoot.selectedTz = modelData
+                                    }
+                                }
+                            }
+                            Item { Layout.fillWidth: true }
+                        }
+
+                        Rectangle { Layout.fillWidth: true; height: 1; color: theme.outlineVariant }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+                            Text {
+                                Layout.preferredWidth: 115
+                                text: "Power profile"
+                                color: theme.textOnSurface
+                                font.family: theme.fontBody
+                                font.pixelSize: 13
+                                font.bold: true
+                            }
+                            Repeater {
+                                model: ["balanced", "performance", "power-saver"]
+                                delegate: Rectangle {
+                                    height: 30
+                                    width: pwrTxt.implicitWidth + 20
+                                    radius: 15
+                                    color: ccRoot.selectedPower === modelData ? theme.primary : theme.surfaceHighest
+                                    Text {
+                                        id: pwrTxt
+                                        anchors.centerIn: parent
+                                        text: modelData
+                                        color: ccRoot.selectedPower === modelData ? theme.textOnPrimary : theme.textOnSurface
+                                        font.family: theme.fontBody
+                                        font.pixelSize: 12
+                                        font.bold: ccRoot.selectedPower === modelData
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        onClicked: ccRoot.selectedPower = modelData
+                                    }
+                                }
+                            }
+                            Item { Layout.fillWidth: true }
+                        }
+                    }
+                }
+
+                // Compact Live Audit Log Card
+                Rectangle {
+                    Layout.fillWidth: true
+                    Layout.fillHeight: true
+                    radius: 20
+                    color: theme.glassSurfaceLow
+                    border.width: 1
+                    border.color: theme.outlineVariant
+
+                    ColumnLayout {
+                        anchors.fill: parent
+                        anchors.margins: 16
+                        spacing: 6
+                        Text {
+                            text: "Recent Audit Log (/var/log/myos-sysd-audit.jsonl)"
+                            color: theme.secondary
+                            font.family: theme.fontBody
+                            font.pixelSize: 12
+                            font.bold: true
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            Layout.fillHeight: true
+                            text: typeof ccBridge !== "undefined" ? ccBridge.auditText : ""
+                            color: theme.textOnSurfaceVariant
+                            font.family: theme.fontMono
+                            font.pixelSize: 11
+                            wrapMode: Text.WrapAnywhere
+                        }
+                    }
+                }
+            }
+
+            // Tab 1: Network & Audio
+            ColumnLayout {
+                visible: ccRoot.activeTab === 1
+                anchors.fill: parent
+                anchors.margins: 22
+                spacing: 14
 
                 Text {
-                    Layout.preferredWidth: 130
-                    text: "Hostname"
-                    color: "#7dd3fc"
-                    font.family: "DejaVu Sans"
-                    font.pixelSize: 13
+                    text: "Network & Audio"
+                    color: theme.textOnSurface
+                    font.family: theme.fontDisplay
+                    font.pixelSize: 20
                     font.bold: true
                 }
 
                 Rectangle {
                     Layout.fillWidth: true
-                    height: 32
-                    radius: 6
-                    color: "#112233"
+                    height: 150
+                    radius: 20
+                    color: theme.glassCard
                     border.width: 1
-                    border.color: hostnameInput.activeFocus ? "#38bdf8" : "#44ffffff"
-
-                    TextInput {
-                        id: hostnameInput
-                        anchors.fill: parent
-                        anchors.margins: 8
-                        verticalAlignment: TextInput.AlignVCenter
-                        text: typeof ccBridge !== "undefined" ? ccBridge.hostname : "myos"
-                        color: "#f8fafc"
-                        font.family: "DejaVu Sans"
-                        font.pixelSize: 13
-                        maximumLength: 63
+                    border.color: theme.outlineVariant
+                    Column {
+                        anchors.fill: parent; anchors.margins: 18; spacing: 10
+                        Text { text: "Interfaces (systemd-networkd)"; color: theme.primary; font.family: theme.fontBody; font.pixelSize: 13; font.bold: true }
+                        Text { text: typeof ccBridge !== "undefined" ? ccBridge.netSummary : "none"; color: theme.textOnSurface; font.family: theme.fontMono; font.pixelSize: 13 }
+                        Text { text: "Audio Stack: PipeWire + WirePlumber user session"; color: theme.secondary; font.family: theme.fontBody; font.pixelSize: 12 }
                     }
                 }
+                Item { Layout.fillHeight: true }
             }
-        }
 
-        // Timezone Card
-        Rectangle {
-            Layout.fillWidth: true
-            height: 56
-            radius: 8
-            color: "#1affffff"
-            border.width: 1
-            border.color: "#28ffffff"
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 14
-                anchors.rightMargin: 14
-                spacing: 8
-
-                Text {
-                    Layout.preferredWidth: 130
-                    text: "Timezone"
-                    color: "#7dd3fc"
-                    font.family: "DejaVu Sans"
-                    font.pixelSize: 13
-                    font.bold: true
-                }
-
-                Repeater {
-                    model: ["UTC", "America/New_York", "Europe/London", "Asia/Kolkata"]
-                    delegate: Rectangle {
-                        height: 30
-                        width: tzTxt.implicitWidth + 18
-                        radius: 6
-                        color: ccRoot.selectedTz === modelData ? "#0284c7" : "#22ffffff"
-                        border.width: 1
-                        border.color: ccRoot.selectedTz === modelData ? "#7dd3fc" : "#33ffffff"
-
-                        Text {
-                            id: tzTxt
-                            anchors.centerIn: parent
-                            text: modelData
-                            color: "#f8fafc"
-                            font.family: "DejaVu Sans"
-                            font.pixelSize: 11
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: ccRoot.selectedTz = modelData
-                        }
-                    }
-                }
-                Item { Layout.fillWidth: true }
-            }
-        }
-
-        // Power Profile Card
-        Rectangle {
-            Layout.fillWidth: true
-            height: 56
-            radius: 8
-            color: "#1affffff"
-            border.width: 1
-            border.color: "#28ffffff"
-
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 14
-                anchors.rightMargin: 14
-                spacing: 8
-
-                Text {
-                    Layout.preferredWidth: 130
-                    text: "Power Profile"
-                    color: "#7dd3fc"
-                    font.family: "DejaVu Sans"
-                    font.pixelSize: 13
-                    font.bold: true
-                }
-
-                Repeater {
-                    model: ["balanced", "performance", "power-saver"]
-                    delegate: Rectangle {
-                        height: 30
-                        width: pwrTxt.implicitWidth + 22
-                        radius: 6
-                        color: ccRoot.selectedPower === modelData ? "#0284c7" : "#22ffffff"
-                        border.width: 1
-                        border.color: ccRoot.selectedPower === modelData ? "#7dd3fc" : "#33ffffff"
-
-                        Text {
-                            id: pwrTxt
-                            anchors.centerIn: parent
-                            text: modelData
-                            color: "#f8fafc"
-                            font.family: "DejaVu Sans"
-                            font.pixelSize: 12
-                        }
-                        MouseArea {
-                            anchors.fill: parent
-                            onClicked: ccRoot.selectedPower = modelData
-                        }
-                    }
-                }
-                Item { Layout.fillWidth: true }
-            }
-        }
-
-        // Network + Audit Log Card
-        Rectangle {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            radius: 8
-            color: "#1affffff"
-            border.width: 1
-            border.color: "#28ffffff"
-
+            // Tab 2: Security & Audit
             ColumnLayout {
+                visible: ccRoot.activeTab === 2
                 anchors.fill: parent
-                anchors.margins: 14
-                spacing: 6
+                anchors.margins: 22
+                spacing: 14
 
                 Text {
-                    text: "Network: " + (typeof ccBridge !== "undefined" ? ccBridge.netSummary : "none")
-                    color: "#bae6fd"
-                    font.family: "DejaVu Sans"
-                    font.pixelSize: 12
-                }
-
-                Text {
-                    text: "Recent Daemon Audit Log (/var/log/myos-sysd-audit.jsonl):"
-                    color: "#7dd3fc"
-                    font.family: "DejaVu Sans"
-                    font.pixelSize: 12
+                    text: "Security & Audit"
+                    color: theme.textOnSurface
+                    font.family: theme.fontDisplay
+                    font.pixelSize: 20
                     font.bold: true
                 }
 
-                Text {
+                Rectangle {
                     Layout.fillWidth: true
                     Layout.fillHeight: true
-                    text: typeof ccBridge !== "undefined" ? ccBridge.auditText : ""
-                    color: "#e2e8f0"
-                    font.family: "DejaVu Sans"
-                    font.pixelSize: 11
-                    wrapMode: Text.WrapAnywhere
+                    radius: 20
+                    color: theme.glassCard
+                    border.width: 1
+                    border.color: theme.outlineVariant
+                    ColumnLayout {
+                        anchors.fill: parent; anchors.margins: 18; spacing: 8
+                        Text { text: "Polkit Action: org.myos.System1.manage (allow_active=yes, allow_any=auth_admin)"; color: theme.primary; font.family: theme.fontMono; font.pixelSize: 11 }
+                        Text { Layout.fillWidth: true; Layout.fillHeight: true; text: typeof ccBridge !== "undefined" ? ccBridge.auditText : ""; color: theme.textOnSurface; font.family: theme.fontMono; font.pixelSize: 11; wrapMode: Text.WrapAnywhere }
+                    }
                 }
+            }
+
+            // Tab 3: Appearance & Aero
+            ColumnLayout {
+                visible: ccRoot.activeTab === 3
+                anchors.fill: parent
+                anchors.margins: 22
+                spacing: 14
+
+                Text {
+                    text: "Appearance & Aero Glass"
+                    color: theme.textOnSurface
+                    font.family: theme.fontDisplay
+                    font.pixelSize: 20
+                    font.bold: true
+                }
+
+                Rectangle {
+                    Layout.fillWidth: true
+                    height: 150
+                    radius: 20
+                    color: theme.glassCard
+                    border.width: 1
+                    border.color: theme.outlineVariant
+                    Column {
+                        anchors.fill: parent; anchors.margins: 18; spacing: 10
+                        Text { text: "OS Build: " + (typeof ccBridge !== "undefined" ? ccBridge.osName : "MyOS"); color: theme.textOnSurface; font.family: theme.fontBody; font.pixelSize: 13; font.bold: true }
+                        Text { text: "Theme: Stitch Aero Sapphire + Material You Dark"; color: theme.primary; font.family: theme.fontBody; font.pixelSize: 12 }
+                        Text { text: "Compositor: KWin Wayland (XWayland + Gaussian Blur in /etc/xdg/kwinrc)"; color: theme.secondary; font.family: theme.fontMono; font.pixelSize: 11 }
+                    }
+                }
+                Item { Layout.fillHeight: true }
             }
         }
     }
 
+    // Bottom Action Footer (x_rel=730, y_rel=531 for Apply Settings pill)
     Rectangle {
         id: footerBar
         anchors.left: parent.left
         anchors.right: parent.right
         anchors.bottom: parent.bottom
         height: 58
-        color: "#0b1a2b"
+        radius: 16
+        color: theme.surfaceLowest
+
+        Rectangle {
+            anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+            height: 16; color: theme.surfaceLowest
+        }
+        Rectangle {
+            anchors.left: parent.left; anchors.right: parent.right; anchors.top: parent.top
+            height: 1; color: theme.outlineVariant
+        }
 
         Text {
             anchors.left: parent.left
@@ -297,8 +496,8 @@ Rectangle {
             anchors.rightMargin: 12
             anchors.verticalCenter: parent.verticalCenter
             text: typeof ccBridge !== "undefined" ? ccBridge.statusMessage : ""
-            color: (typeof ccBridge !== "undefined" && !ccBridge.statusOk) ? "#fca5a5" : "#86efac"
-            font.family: "DejaVu Sans"
+            color: (typeof ccBridge !== "undefined" && !ccBridge.statusOk) ? theme.error : theme.secondary
+            font.family: theme.fontBody
             font.pixelSize: 12
             elide: Text.ElideRight
         }
@@ -308,18 +507,18 @@ Rectangle {
             anchors.right: applyBtn.left
             anchors.rightMargin: 10
             anchors.verticalCenter: parent.verticalCenter
-            width: 88
-            height: 34
-            radius: 8
-            color: refreshArea.containsMouse ? "#33ffffff" : "#22ffffff"
+            width: 92
+            height: 36
+            radius: 18
+            color: refreshArea.containsMouse ? theme.surfaceHighest : theme.surfaceHigh
             border.width: 1
-            border.color: "#55ffffff"
+            border.color: theme.outlineVariant
 
             Text {
                 anchors.centerIn: parent
                 text: "Refresh"
-                color: "#e0f2fe"
-                font.family: "DejaVu Sans"
+                color: theme.textOnSurface
+                font.family: theme.fontBody
                 font.pixelSize: 12
             }
             MouseArea {
@@ -335,18 +534,16 @@ Rectangle {
             anchors.right: parent.right
             anchors.rightMargin: 20
             anchors.verticalCenter: parent.verticalCenter
-            width: 132
-            height: 34
-            radius: 8
-            color: applyArea.containsMouse ? "#38bdf8" : "#0284c7"
-            border.width: 1
-            border.color: "#88ffffff"
+            width: 140
+            height: 36
+            radius: 18
+            color: applyArea.containsMouse ? theme.primaryContainer : theme.primary
 
             Text {
                 anchors.centerIn: parent
                 text: "Apply Settings"
-                color: "#ffffff"
-                font.family: "DejaVu Sans"
+                color: applyArea.containsMouse ? theme.textOnPrimaryContainer : theme.textOnPrimary
+                font.family: theme.fontBody
                 font.pixelSize: 12
                 font.bold: true
             }

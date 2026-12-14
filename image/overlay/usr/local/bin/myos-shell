@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Qt6/QML Aero desktop shell for the MyOS Wayland session."""
+"""Qt6/QML Stitch Aero desktop shell for the MyOS Wayland session."""
 import glob
 import os
+import platform
 import signal
 import subprocess
 import sys
@@ -27,38 +28,73 @@ def _read_net_summary() -> str:
         if iface == "lo":
             continue
         try:
-            state = open(os.path.join(path, "operstate"), encoding="utf-8").read().strip()
+            with open(os.path.join(path, "operstate"), encoding="utf-8") as fh:
+                state = fh.read().strip()
         except OSError:
             state = "unknown"
         if state == "up":
             up.append(iface)
-    if up:
-        return f"Net: {up[0]} up"
-    return "Net: down"
+    return up[0] if up else "offline"
 
 
 def _read_audio_summary() -> str:
     """Report whether the user PipeWire or Pulse socket is present."""
     runtime = os.environ.get("XDG_RUNTIME_DIR", f"/run/user/{os.getuid()}")
     if os.path.exists(os.path.join(runtime, "pipewire-0")):
-        return "Audio: PipeWire"
+        return "PipeWire"
     if os.path.exists(os.path.join(runtime, "pulse", "native")):
-        return "Audio: Pulse"
-    return "Audio: standby"
+        return "Pulse"
+    return "Standby"
 
 
 def _read_os_pretty_name() -> str:
     try:
-        for line in open("/etc/os-release", encoding="utf-8"):
-            if line.startswith("PRETTY_NAME="):
-                return line.split("=", 1)[1].strip().strip('"')
+        with open("/etc/os-release", encoding="utf-8") as fh:
+            for line in fh:
+                if line.startswith("PRETTY_NAME="):
+                    return line.split("=", 1)[1].strip().strip('"')
     except OSError:
         pass
     return "MyOS 0.1.0"
 
 
+def _read_mem_metrics() -> tuple[str, str]:
+    vals = {}
+    try:
+        with open("/proc/meminfo", encoding="utf-8") as fh:
+            for line in fh:
+                parts = line.split()
+                if len(parts) >= 2 and parts[0] in ("MemTotal:", "MemAvailable:"):
+                    vals[parts[0][:-1]] = int(parts[1]) // 1024
+        if "MemTotal" in vals and "MemAvailable" in vals:
+            used = max(0, vals["MemTotal"] - vals["MemAvailable"])
+            return f"{used} MiB", f"of {vals['MemTotal']} MiB"
+    except (OSError, ValueError):
+        pass
+    return "—", "unknown"
+
+
+def _read_load_metric() -> str:
+    try:
+        with open("/proc/loadavg", encoding="utf-8") as fh:
+            return fh.read().split()[0]
+    except (OSError, IndexError):
+        return "0.00"
+
+
+def _read_uptime_metric() -> str:
+    try:
+        with open("/proc/uptime", encoding="utf-8") as fh:
+            secs = int(float(fh.read().split()[0]))
+        mins, rem = divmod(secs, 60)
+        hrs, mins = divmod(mins, 60)
+        return f"{hrs}h {mins}m" if hrs else f"{mins}m {rem}s"
+    except (OSError, ValueError):
+        return "0s"
+
+
 class ShellBridge(QObject):
-    """Bridge exposed to Main.qml for app launching and live tray status."""
+    """Bridge exposed to Main.qml for app launching and live Stitch telemetry."""
 
     statusChanged = pyqtSignal()
 
@@ -66,8 +102,13 @@ class ShellBridge(QObject):
         super().__init__()
         self._backend = backend_name
         self._os_name = _read_os_pretty_name()
+        self._kernel = platform.release()
+        self._user_host = f"{os.environ.get('USER', 'ubuntu')}@myos"
         self._net = _read_net_summary()
         self._audio = _read_audio_summary()
+        self._mem_used, self._mem_total = _read_mem_metrics()
+        self._load = _read_load_metric()
+        self._uptime = _read_uptime_metric()
         self._children = []
 
     @pyqtProperty(str, constant=True)
@@ -75,9 +116,17 @@ class ShellBridge(QObject):
         return self._os_name
 
     @pyqtProperty(str, constant=True)
+    def kernelVersion(self) -> str:
+        return self._kernel
+
+    @pyqtProperty(str, constant=True)
+    def userHost(self) -> str:
+        return self._user_host
+
+    @pyqtProperty(str, constant=True)
     def backendSummary(self) -> str:
-        mode = "QPainter/Software" if os.environ.get("KWIN_COMPOSE") == "Q" else "OpenGL"
-        return f"KWin Wayland ({self._backend}, {mode})"
+        mode = "QPainter" if os.environ.get("KWIN_COMPOSE") == "Q" else "OpenGL Blur"
+        return f"Wayland • {mode}"
 
     @pyqtProperty(str, notify=statusChanged)
     def netSummary(self) -> str:
@@ -87,10 +136,29 @@ class ShellBridge(QObject):
     def audioSummary(self) -> str:
         return self._audio
 
+    @pyqtProperty(str, notify=statusChanged)
+    def memUsed(self) -> str:
+        return self._mem_used
+
+    @pyqtProperty(str, notify=statusChanged)
+    def memTotal(self) -> str:
+        return self._mem_total
+
+    @pyqtProperty(str, notify=statusChanged)
+    def loadAvg(self) -> str:
+        return self._load
+
+    @pyqtProperty(str, notify=statusChanged)
+    def uptimeText(self) -> str:
+        return self._uptime
+
     @pyqtSlot()
     def refreshStatus(self):
         self._net = _read_net_summary()
         self._audio = _read_audio_summary()
+        self._mem_used, self._mem_total = _read_mem_metrics()
+        self._load = _read_load_metric()
+        self._uptime = _read_uptime_metric()
         self.statusChanged.emit()
 
     @pyqtSlot(bool)
@@ -103,7 +171,6 @@ class ShellBridge(QObject):
         if not cmd or not os.path.exists(cmd[0]):
             print(f"MYOS-SHELL LAUNCH-ERR app={app_id} missing", file=sys.stderr, flush=True)
             return
-        # Reap finished children so repeated launches do not leave zombies.
         self._children = [p for p in self._children if p.poll() is None]
         try:
             proc = subprocess.Popen(cmd, start_new_session=True)

@@ -142,18 +142,19 @@ def judge_desktop_screenshot(width: int, height: int, rgb: bytes):
 
 
 def ui_click_coords(width: int, height: int, target: str):
-    """Return pixel (x, y) coordinates for interactive targets in Main.qml and ControlCenter.qml."""
+    """Return pixel (x, y) coordinates for interactive targets in Stitch Main.qml and ControlCenter.qml."""
     if target == "start_pill":
-        return 60, max(0, height - 24)
+        # Floating dock (520x56, bottomMargin 16): Start pill center is (+60, -44 from bottom)
+        return (width - 520) // 2 + 60, max(0, height - 44)
     if target == "sysinfo_item":
-        return 167, max(0, height - 257)
+        return 151, max(0, height - 366)
     if target == "terminal_item":
-        return 167, max(0, height - 191)
+        return 353, max(0, height - 366)
     if target == "control_center_item":
-        return 167, max(0, height - 125)
+        return 151, max(0, height - 258)
     if target == "cc_apply":
-        # ControlCenter.qml is 760x560 centered on screen; Apply Settings button center is at (+674, +531)
-        return (width - 760) // 2 + 674, (height - 560) // 2 + 531
+        # ControlCenter.qml is 820x560 centered on screen; Apply Settings pill center is at (+730, +531)
+        return (width - 820) // 2 + 730, (height - 560) // 2 + 531
     raise ValueError(f"Unknown UI target: {target!r}")
 
 
@@ -396,9 +397,9 @@ def main():
                 buf += d; logf.write(d); logf.flush(); last_rx = now
             clean = bt.ANSI.sub("", buf)
             if not sent and "highlighted entry will be executed" in clean:
-                time.sleep(0.7)
+                time.sleep(0.15)
                 for _ in range(want):
-                    s.send(b"\x1b[B"); time.sleep(0.4)
+                    s.send(b"\x1b[B"); time.sleep(0.25)
                 s.send(b"\r"); sent = True
                 print(f"[{now - t0:.0f}s] GRUB menu seen; selected entry 'desktop'")
             if "Kernel panic - not syncing" in clean:
