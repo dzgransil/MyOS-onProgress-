@@ -14,6 +14,7 @@ QML_PATH = "/usr/local/share/myos/shell/Main.qml"
 
 ALLOWED_APPS = {
     "myos-about": ["/usr/local/bin/myos-about"],
+    "myos-control-center": ["/usr/local/bin/myos-control-center"],
     "foot": ["/usr/bin/foot"],
 }
 

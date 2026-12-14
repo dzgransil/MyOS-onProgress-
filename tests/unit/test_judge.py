@@ -65,6 +65,12 @@ class JudgeTests(unittest.TestCase):
         self.assertFalse(bt.judge(make_log({"dbus": "SKIP skipped"}))[0])
         self.assertFalse(bt.judge(make_log({"dbus": "FAIL broken"}, done="FAIL"))[0])
 
+    def test_sysd_marker_is_required(self):
+        self.assertIn("sysd", bt.REQUIRED)
+        self.assertFalse(bt.judge(make_log(drop=["sysd"]))[0])
+        self.assertFalse(bt.judge(make_log({"sysd": "SKIP skipped"}))[0])
+        self.assertFalse(bt.judge(make_log({"sysd": "FAIL broken"}, done="FAIL"))[0])
+
     def test_optional_pass_ok(self):
         self.assertTrue(bt.judge(make_log({"gpu-accel": "PASS hw accel"}))[0])
 

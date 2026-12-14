@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""MyOS System Control Center (Qt6/QML front-end talking solely via org.myos.System1 D-Bus)."""
+import json
+import signal
+import sys
+
+from PyQt6.QtCore import QObject, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
+from PyQt6.QtDBus import QDBusConnection, QDBusInterface, QDBusMessage
+from PyQt6.QtGui import QGuiApplication
+from PyQt6.QtQuick import QQuickView
+
+QML_PATH = "/usr/local/share/myos/shell/ControlCenter.qml"
+DBUS_SERVICE = "org.myos.System1"
+DBUS_PATH = "/org/myos/System1"
+DBUS_IFACE = "org.myos.System1"
+
+
+def build_settings_payload(hostname: str, timezone: str, power_profile: str) -> str:
+    """Build strict schema-compliant ApplySettings JSON payload."""
+    payload = {}
+    if hostname.strip():
+        payload["hostname"] = hostname.strip()
+    if timezone.strip():
+        payload["timezone"] = timezone.strip()
+    if power_profile.strip():
+        payload["power_profile"] = power_profile.strip()
+    return json.dumps(payload, separators=(",", ":"))
+
+
+def parse_state_json(raw: str) -> dict:
+    """Parse daemon GetState JSON with safe UI fallback fields."""
+    data = json.loads(raw)
+    if not isinstance(data, dict):
+        raise ValueError("GetState payload must be a JSON object")
+    nets = data.get("net_interfaces") or []
+    net_summary = ", ".join(
+        f"{item.get('name', '?')}:{item.get('state', '?')}"
+        for item in nets
+        if isinstance(item, dict)
+    ) or "none"
+    audit_lines = []
+    for ev in (data.get("audit_tail") or [])[-5:]:
+        if isinstance(ev, dict):
+            audit_lines.append(
+                f"{ev.get('ts', '')} | uid={ev.get('uid', '?')} | {ev.get('verdict', '?')} | {ev.get('detail', '')}"
+            )
+    return {
+        "os_name": str(data.get("os_name", "MyOS 0.1.0")),
+        "hostname": str(data.get("hostname", "myos")),
+        "timezone": str(data.get("timezone", "UTC")),
+        "power_profile": str(data.get("power_profile", "balanced")),
+        "net_summary": net_summary,
+        "audit_lines": audit_lines,
+    }
+
+
+class ControlCenterBridge(QObject):
+    """QML bridge invoking only org.myos.System1 D-Bus methods."""
+
+    stateChanged = pyqtSignal()
+    statusMessageChanged = pyqtSignal()
+
+    def __init__(self, app: QGuiApplication):
+        super().__init__()
+        self._app = app
+        self._os_name = "MyOS 0.1.0"
+        self._hostname = "myos"
+        self._timezone = "UTC"
+        self._power_profile = "balanced"
+        self._net_summary = "loading..."
+        self._audit_text = "No audit events yet."
+        self._status_msg = "Connected to org.myos.System1"
+        self._status_ok = True
+        self._dbus = QDBusInterface(DBUS_SERVICE, DBUS_PATH, DBUS_IFACE, QDBusConnection.systemBus())
+
+    @pyqtProperty(str, notify=stateChanged)
+    def osName(self) -> str:
+        return self._os_name
+
+    @pyqtProperty(str, notify=stateChanged)
+    def hostname(self) -> str:
+        return self._hostname
+
+    @pyqtProperty(str, notify=stateChanged)
+    def timezone(self) -> str:
+        return self._timezone
+
+    @pyqtProperty(str, notify=stateChanged)
+    def powerProfile(self) -> str:
+        return self._power_profile
+
+    @pyqtProperty(str, notify=stateChanged)
+    def netSummary(self) -> str:
+        return self._net_summary
+
+    @pyqtProperty(str, notify=stateChanged)
+    def auditText(self) -> str:
+        return self._audit_text
+
+    @pyqtProperty(str, notify=statusMessageChanged)
+    def statusMessage(self) -> str:
+        return self._status_msg
+
+    @pyqtProperty(bool, notify=statusMessageChanged)
+    def statusOk(self) -> bool:
+        return self._status_ok
+
+    def _set_status(self, msg: str, ok: bool):
+        self._status_msg = msg
+        self._status_ok = ok
+        self.statusMessageChanged.emit()
+
+    @pyqtSlot()
+    def refreshState(self):
+        if not self._dbus.isValid():
+            self._set_status("D-Bus org.myos.System1 unavailable", False)
+            return
+        reply = self._dbus.call("GetState")
+        if reply.type() == QDBusMessage.MessageType.ErrorMessage:
+            self._set_status(f"GetState error: {reply.errorMessage()}", False)
+            return
+        args = reply.arguments()
+        if not args:
+            self._set_status("GetState returned empty reply", False)
+            return
+        try:
+            parsed = parse_state_json(str(args[0]))
+        except (ValueError, json.JSONDecodeError) as exc:
+            self._set_status(f"Invalid GetState JSON: {exc}", False)
+            return
+        self._os_name = parsed["os_name"]
+        self._hostname = parsed["hostname"]
+        self._timezone = parsed["timezone"]
+        self._power_profile = parsed["power_profile"]
+        self._net_summary = parsed["net_summary"]
+        self._audit_text = "\n".join(parsed["audit_lines"]) if parsed["audit_lines"] else "No audit events yet."
+        self.stateChanged.emit()
+
+    @pyqtSlot(str, str, str)
+    def applySettings(self, hostname: str, timezone: str, power_profile: str):
+        if not self._dbus.isValid():
+            self._set_status("D-Bus org.myos.System1 unavailable", False)
+            return
+        req_json = build_settings_payload(hostname, timezone, power_profile)
+        reply = self._dbus.call("ApplySettings", req_json)
+        if reply.type() == QDBusMessage.MessageType.ErrorMessage:
+            msg = f"{reply.errorName()}: {reply.errorMessage()}"
+            print(f"MYOS-CC APPLY-ERR {msg}", file=sys.stderr, flush=True)
+            self._set_status(msg, False)
+            return
+        args = reply.arguments()
+        resp = json.loads(str(args[0])) if args else {}
+        applied = ", ".join(resp.get("applied") or [])
+        print(f"MYOS-CC APPLIED {applied}", file=sys.stderr, flush=True)
+        self._set_status(f"Applied via polkit: {applied}", True)
+        self.refreshState()
+
+    @pyqtSlot()
+    def closeWindow(self):
+        self._app.quit()
+
+
+def main():
+    signal.signal(signal.SIGINT, signal.SIG_DFL)
+    signal.signal(signal.SIGTERM, signal.SIG_DFL)
+
+    app = QGuiApplication(sys.argv)
+    app.setApplicationName("myos-control-center")
+    app.setDesktopFileName("myos-control-center")
+
+    bridge = ControlCenterBridge(app)
+    bridge.refreshState()
+
+    view = QQuickView()
+    view.setTitle("MyOS Control Center")
+    view.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
+    view.rootContext().setContextProperty("ccBridge", bridge)
+
+    reported = {"done": False}
+
+    def on_frame_swapped():
+        if reported["done"]:
+            return
+        reported["done"] = True
+        sz = view.size()
+        print(
+            f"MYOS-APP READY app=myos-control-center backend={app.platformName()} screen={sz.width()}x{sz.height()}",
+            file=sys.stderr,
+            flush=True,
+        )
+
+    view.frameSwapped.connect(on_frame_swapped)
+    view.setSource(QUrl.fromLocalFile(QML_PATH))
+    if view.status() == QQuickView.Status.Error:
+        for err in view.errors():
+            print(f"QML ERROR: {err.toString()}", file=sys.stderr, flush=True)
+        return 1
+
+    view.resize(760, 560)
+    view.show()
+    return app.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(main())

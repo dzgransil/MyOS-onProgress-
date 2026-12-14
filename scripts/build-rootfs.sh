@@ -55,6 +55,11 @@ fi
 
 [ -f "$RFS/.debootstrap-done" ] || die "no rootfs at $RFS; run without --overlay-only first"
 
+# Compile & test privileged Rust D-Bus daemon (myos-sysd) on build host
+CARGO_TARGET_DIR="$BUILD_DIR/cargo-target" "$(dirname "$0")/build-daemon.sh"
+mkdir -p "$RFS/usr/local/bin"
+install -m 0755 -o root -g root "$BUILD_DIR/cargo-target/release/myos-sysd" "$RFS/usr/local/bin/myos-sysd"
+
 # Identity + overlay (always re-applied; cheap and idempotent)
 echo "$MYOS_HOSTNAME" > "$RFS/etc/hostname"
 rm -f "$RFS/etc/os-release"
@@ -68,10 +73,10 @@ while IFS= read -r rel; do
     [ -L "$target" ] || chmod go-w "$target"
   fi
 done < <(cd "$ROOT/image/overlay" && find .)
-chmod 0755 "$RFS/usr/local/lib/myos/selftest.sh" "$RFS/usr/local/lib/myos/myos-session.sh" "$RFS/usr/local/bin/myos-shell" "$RFS/usr/local/bin/myos-about"
+chmod 0755 "$RFS/usr/local/lib/myos/selftest.sh" "$RFS/usr/local/lib/myos/myos-session.sh" "$RFS/usr/local/bin/myos-shell" "$RFS/usr/local/bin/myos-about" "$RFS/usr/local/bin/myos-control-center"
 ln -sf /run/systemd/resolve/stub-resolv.conf "$RFS/etc/resolv.conf"
 # Enabling units without a running systemd: --root works on a plain directory.
-systemctl --root="$RFS" enable systemd-networkd.service systemd-resolved.service myos-selftest.service myos-wayland.service >/dev/null
+systemctl --root="$RFS" enable systemd-networkd.service systemd-resolved.service myos-selftest.service myos-wayland.service myos-sysd.service >/dev/null
 : > "$RFS/etc/machine-id"
 # Share systemd's runtime-generated machine-id with D-Bus so every boot gets its own ID.
 mkdir -p "$RFS/var/lib/dbus"
@@ -82,5 +87,5 @@ ln -s /etc/machine-id "$RFS/var/lib/dbus/machine-id"
 
 # Static validation of our unit(s) against the real rootfs (catches typos, missing paths, cycles).
 info "systemd-analyze verify (offline, against rootfs)"
-systemd-analyze --root="$RFS" verify myos-selftest.service myos-wayland.service 2>&1 | grep -v "^$" || true
+systemd-analyze --root="$RFS" verify myos-selftest.service myos-wayland.service myos-sysd.service 2>&1 | grep -v "^$" || true
 echo "rootfs OK: $(du -sh "$RFS" | cut -f1)"

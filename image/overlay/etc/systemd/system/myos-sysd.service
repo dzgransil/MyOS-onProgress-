@@ -1,0 +1,18 @@
+[Unit]
+Description=MyOS Privileged System Configuration Daemon
+After=dbus.service
+Requires=dbus.service
+
+[Service]
+Type=simple
+ExecStart=/usr/local/bin/myos-sysd
+Restart=on-failure
+RestartSec=2
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes
+ProtectSystem=yes
+RuntimeDirectory=myos
+
+[Install]
+WantedBy=multi-user.target

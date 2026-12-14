@@ -1,0 +1,9 @@
+[package]
+name = "myos-sysd"
+version = "0.1.0"
+edition = "2021"
+description = "Privileged D-Bus system daemon for MyOS Control Center"
+
+[profile.release]
+opt-level = 2
+strip = "symbols"

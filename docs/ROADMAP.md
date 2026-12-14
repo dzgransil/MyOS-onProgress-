@@ -37,7 +37,14 @@ Legend: [x] verified by running it  [~] done, weakly/partly verified  [ ] not st
 - [~] M2 self-test regression on M3 UX ISO (`tests/vm/boot_test.py --bios`): **PASS** (`608s`, `12 PASS, 1 SKIP, 0 FAIL`); SB ISO (`myos-0.1.0-amd64-sb.iso`) rebuilt cleanly on M3 UX rootfs (`build-iso-secureboot.sh` PASS) but not runtime-booted after M3 additions
 - [ ] Remaining M3 work: hardware-accelerated KWin/OpenGL + blur test on a GPU with `/dev/dri/renderD*`, live X11-via-XWayland GUI launch & PipeWire playback test, server-side window decorations (Aurorae Plastik currently logs missing `org.kde.plasma.core`), interactive `foot` input check, and non-sandbox UEFI verification
 
-## M4..M7 not started (Control Center, installer, compat layers, USB writer)
+## M4 Privileged Rust D-Bus Daemon & System Control Center (`feat/m4-control-center`)
+- [x] Zero-crates-io Rust daemon (`services/myos-sysd/`, `515K` stripped release binary via `scripts/build-daemon.sh` + `libsystemd` `sd-bus` shim) exposing `org.myos.System1` (`GetState`, `ApplySettings`) under `myos-sysd.service` (`ProtectSystem=yes`, `RuntimeDirectory=myos`, `NoNewPrivileges=yes`, `ProtectHome=yes`, `PrivateTmp=yes`); plain ISO `1,473,988,608` bytes, SB ISO `1,479,213,056` bytes
+- [x] Security & auditing: strict JSON parser + schema validator (`services/myos-sysd/schema/sysd.schema.json`, `additionalProperties=false`, RFC-1123 hostname, `/usr/share/zoneinfo` timezone check, `power_profile` enum), Polkit authorization (`org.myos.System1.manage`: `<allow_active>yes</allow_active>`, `<allow_inactive>auth_admin</allow_inactive>`, `<allow_any>auth_admin</allow_any>`), and JSONL audit log (`/var/log/myos-sysd-audit.jsonl`)
+- [x] Qt6/QML Control Center (`image/overlay/usr/local/bin/myos-control-center`, `ControlCenter.qml`) wired into `Main.qml` launcher + taskbar; communicates solely via `org.myos.System1` over `PyQt6.QtDBus` (never edits `/etc` directly)
+- [~] Verification: `4/4` Cargo unit tests PASS; `37` Python unit tests (`35` PASS + `2` PyQt6-host-skipped on Windows/VM; `test_schema_file_contract` PASS) PASS with `-Wd`; offscreen `myos-shell` (`800x800`) & `myos-control-center` (`760x560`) PASS; **BIOS QEMU TCG `boot_test.py` PASS** (`13 PASS, 1 SKIP, 0 FAIL`; `sysd` verified `GetState`, bogus & injection schema rejection, `nobody` Polkit denial, `3` audit entries); **BIOS QEMU TCG `desktop_test.py` PASS** (`441s`, Start launcher `0.076` diff -> Control Center `0.456` diff -> Apply Settings `MYOS-CC APPLIED` via Polkit `0.008` diff with live audit log row visually verified); UEFI TCG not run on M4 ISOs
+- [ ] Remaining M4 work: run `test_control_center.py` PyQt6 tests inside chroot/VM guest without skipping, add more Control Center domains (network/display/audio controls), and UEFI/bare-metal validation
+
+## M5..M7 not started (installer, compat layers, USB writer)
 
 ## Known issues
 - Test entries mask serial-getty@ttyS0 and casper-md5check and boot to multi-user.target (test profile only). Unverified whether serial-getty@ttyS0 works on the default entry under slow emulation.

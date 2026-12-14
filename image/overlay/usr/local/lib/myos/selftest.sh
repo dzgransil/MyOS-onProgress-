@@ -130,9 +130,27 @@ t_net_lease()  { local i; for i in $(seq 1 30); do
                    sleep 1; done; echo "no IPv4 lease after 30s"; return 1; }
 t_net_gw()     { local gw; gw=$(ip -4 route show default | awk '{print $3; exit}'); [ -n "$gw" ] || { echo "no default route"; return 1; }
                  ping -c1 -W3 "$gw" >/dev/null && echo "gateway $gw reachable"; }
+t_sysd()       {
+  local state
+  state=$(busctl --system call org.myos.System1 /org/myos/System1 org.myos.System1 GetState 2>&1) || { echo "GetState failed: $state"; return 1; }
+  printf '%s' "$state" | grep -q 'hostname' || { echo "GetState missing hostname: $state"; return 1; }
+  if busctl --system call org.myos.System1 /org/myos/System1 org.myos.System1 ApplySettings s '{"bogus":1}' >/dev/null 2>&1; then
+    echo "schema accepted unknown property"; return 1
+  fi
+  if busctl --system call org.myos.System1 /org/myos/System1 org.myos.System1 ApplySettings s '{"hostname":"bad;id"}' >/dev/null 2>&1; then
+    echo "schema accepted invalid hostname"; return 1
+  fi
+  if su -s /bin/sh nobody -c 'busctl --system call org.myos.System1 /org/myos/System1 org.myos.System1 ApplySettings s "{\"power_profile\":\"performance\"}"' >/dev/null 2>&1; then
+    echo "polkit allowed unprivileged non-seat caller"; return 1
+  fi
+  local audit_n=0
+  [ -f /var/log/myos-sysd-audit.jsonl ] && audit_n=$(wc -l < /var/log/myos-sysd-audit.jsonl)
+  [ "$audit_n" -ge 3 ] || { echo "expected >=3 audit events, got $audit_n"; return 1; }
+  echo "GetState ok, schema rejection ok, unpriv polkit denial ok (audit=$audit_n)"
+}
 
 for t in os_release:t_os_release kernel:t_kernel boot-mode:t_boot_mode systemd:t_systemd live-root:t_live_root \
-         block-devices:t_block journald:t_journald dbus:t_dbus graphics-pci:t_gpu_pci drm-node:t_drm_node \
+         block-devices:t_block journald:t_journald dbus:t_dbus sysd:t_sysd graphics-pci:t_gpu_pci drm-node:t_drm_node \
          gpu-accel:t_accel net-dhcp:t_net_lease net-gateway:t_net_gw; do
   run "${t%%:*}" "${t#*:}"
 done

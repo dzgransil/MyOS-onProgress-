@@ -1,0 +1,5 @@
+[D-BUS Service]
+Name=org.myos.System1
+Exec=/usr/local/bin/myos-sysd
+User=root
+SystemdService=myos-sysd.service

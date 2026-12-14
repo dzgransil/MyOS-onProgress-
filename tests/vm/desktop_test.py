@@ -142,11 +142,18 @@ def judge_desktop_screenshot(width: int, height: int, rgb: bytes):
 
 
 def ui_click_coords(width: int, height: int, target: str):
-    """Return pixel (x, y) coordinates for interactive targets in Main.qml."""
+    """Return pixel (x, y) coordinates for interactive targets in Main.qml and ControlCenter.qml."""
     if target == "start_pill":
         return 60, max(0, height - 24)
     if target == "sysinfo_item":
+        return 167, max(0, height - 257)
+    if target == "terminal_item":
         return 167, max(0, height - 191)
+    if target == "control_center_item":
+        return 167, max(0, height - 125)
+    if target == "cc_apply":
+        # ControlCenter.qml is 760x560 centered on screen; Apply Settings button center is at (+674, +531)
+        return (width - 760) // 2 + 674, (height - 560) // 2 + 531
     raise ValueError(f"Unknown UI target: {target!r}")
 
 
@@ -277,21 +284,36 @@ def _verify_interactive(qmp_sock: str, ppm_tmp: str, screenshot_base: str, sock,
     if not changed:
         return False, f"launcher screenshot unchanged vs idle desktop (diff={frac:.4f})"
 
-    ix, iy = ui_click_coords(w, h, "sysinfo_item")
+    ix, iy = ui_click_coords(w, h, "control_center_item")
     _click_point(qmp_sock, ix, iy, w, h)
-    if not _wait_for_serial(sock, logf, buf_ref, "MYOS-APP READY app=myos-about", 60.0):
+    if not _wait_for_serial(sock, logf, buf_ref, "MYOS-APP READY app=myos-control-center", 60.0):
         try:
             _save_shot(qmp_sock, ppm_tmp, os.path.splitext(screenshot_base)[0] + "-app-fail.png")
         except Exception:
             pass
-        return False, "clicking System Info did not launch MYOS-APP READY app=myos-about"
+        return False, "clicking Control Center did not launch MYOS-APP READY app=myos-control-center"
     time.sleep(1.5)
     app_png = os.path.splitext(screenshot_base)[0] + "-app.png"
     _, _, app_rgb = _save_shot(qmp_sock, ppm_tmp, app_png)
     changed2, frac2 = screenshots_differ(launcher_rgb, app_rgb)
     if not changed2:
-        return False, f"app screenshot unchanged vs launcher (diff={frac2:.4f})"
-    return True, f"interactive launcher ({frac:.3f}) + myos-about ({frac2:.3f}) verified"
+        return False, f"Control Center screenshot unchanged vs launcher (diff={frac2:.4f})"
+
+    ax, ay = ui_click_coords(w, h, "cc_apply")
+    _click_point(qmp_sock, ax, ay, w, h)
+    if not _wait_for_serial(sock, logf, buf_ref, "MYOS-CC APPLIED", 45.0):
+        try:
+            _save_shot(qmp_sock, ppm_tmp, os.path.splitext(screenshot_base)[0] + "-cc-apply-fail.png")
+        except Exception:
+            pass
+        return False, "clicking Apply Settings did not trigger MYOS-CC APPLIED via org.myos.System1"
+    time.sleep(1.5)
+    applied_png = os.path.splitext(screenshot_base)[0] + "-cc-applied.png"
+    _, _, applied_rgb = _save_shot(qmp_sock, ppm_tmp, applied_png)
+    changed3, frac3 = screenshots_differ(app_rgb, applied_rgb, min_changed_fraction=0.002)
+    if not changed3:
+        return False, f"Control Center post-apply screenshot unchanged (diff={frac3:.4f})"
+    return True, f"interactive launcher ({frac:.3f}) + Control Center ({frac2:.3f}) + Polkit Apply ({frac3:.3f}) verified"
 
 
 def main():
