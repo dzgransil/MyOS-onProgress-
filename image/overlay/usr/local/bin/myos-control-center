@@ -6,7 +6,7 @@ import sys
 
 from PyQt6.QtCore import QObject, QUrl, pyqtProperty, pyqtSignal, pyqtSlot
 from PyQt6.QtDBus import QDBusConnection, QDBusInterface, QDBusMessage
-from PyQt6.QtGui import QGuiApplication
+from PyQt6.QtGui import QColor, QGuiApplication, QSurfaceFormat
 from PyQt6.QtQuick import QQuickView
 
 QML_PATH = "/usr/local/share/myos/shell/ControlCenter.qml"
@@ -172,6 +172,10 @@ def main():
     bridge.refreshState()
 
     view = QQuickView()
+    fmt = QSurfaceFormat()
+    fmt.setAlphaBufferSize(8)
+    view.setFormat(fmt)
+    view.setColor(QColor(0, 0, 0, 0))
     view.setTitle("MyOS Control Center")
     view.setResizeMode(QQuickView.ResizeMode.SizeRootObjectToView)
     view.rootContext().setContextProperty("ccBridge", bridge)
