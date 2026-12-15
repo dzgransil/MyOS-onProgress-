@@ -71,11 +71,10 @@ Rectangle {
                 color: theme.primaryContainer
                 Text {
                     anchors.centerIn: parent
-                    text: "S"
+                    text: "settings"
                     color: theme.textOnPrimaryContainer
-                    font.family: theme.fontDisplay
-                    font.pixelSize: 15
-                    font.bold: true
+                    font.family: theme.fontIcon
+                    font.pixelSize: 18
                 }
             }
 
@@ -99,17 +98,28 @@ Rectangle {
             Item { Layout.fillWidth: true }
 
             Rectangle {
-                width: 78
+                width: 82
                 height: 32
                 radius: 16
                 color: closeArea.containsMouse ? theme.error : theme.errorContainer
-                Text {
+                Row {
                     anchors.centerIn: parent
-                    text: "Close"
-                    color: closeArea.containsMouse ? "#690005" : theme.error
-                    font.family: theme.fontBody
-                    font.pixelSize: 12
-                    font.bold: true
+                    spacing: 4
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "close"
+                        color: closeArea.containsMouse ? "#690005" : theme.error
+                        font.family: theme.fontIcon
+                        font.pixelSize: 15
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Close"
+                        color: closeArea.containsMouse ? "#690005" : theme.error
+                        font.family: theme.fontBody
+                        font.pixelSize: 12
+                        font.bold: true
+                    }
                 }
                 MouseArea {
                     id: closeArea
@@ -152,10 +162,10 @@ Rectangle {
 
                 Repeater {
                     model: [
-                        { idx: 0, label: "System & Identity" },
-                        { idx: 1, label: "Network & Audio" },
-                        { idx: 2, label: "Security & Audit" },
-                        { idx: 3, label: "Appearance & Aero" }
+                        { idx: 0, icon: "tune", label: "System & Identity" },
+                        { idx: 1, icon: "wifi", label: "Network & Audio" },
+                        { idx: 2, icon: "security", label: "Security & Audit" },
+                        { idx: 3, icon: "blur_on", label: "Appearance & Aero" }
                     ]
 
                     delegate: Rectangle {
@@ -164,15 +174,26 @@ Rectangle {
                         radius: 19
                         color: ccRoot.activeTab === modelData.idx ? theme.primary : (navArea.containsMouse ? theme.surfaceHigh : "transparent")
 
-                        Text {
+                        Row {
                             anchors.verticalCenter: parent.verticalCenter
                             anchors.left: parent.left
-                            anchors.leftMargin: 16
-                            text: modelData.label
-                            color: ccRoot.activeTab === modelData.idx ? theme.textOnPrimary : theme.textOnSurfaceVariant
-                            font.family: theme.fontBody
-                            font.pixelSize: 13
-                            font.bold: ccRoot.activeTab === modelData.idx
+                            anchors.leftMargin: 14
+                            spacing: 9
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: modelData.icon
+                                color: ccRoot.activeTab === modelData.idx ? theme.textOnPrimary : theme.textOnSurfaceVariant
+                                font.family: theme.fontIcon
+                                font.pixelSize: 17
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: modelData.label
+                                color: ccRoot.activeTab === modelData.idx ? theme.textOnPrimary : theme.textOnSurfaceVariant
+                                font.family: theme.fontBody
+                                font.pixelSize: 13
+                                font.bold: ccRoot.activeTab === modelData.idx
+                            }
                         }
 
                         MouseArea {
@@ -539,13 +560,24 @@ Rectangle {
             radius: 18
             color: applyArea.containsMouse ? theme.primaryContainer : theme.primary
 
-            Text {
+            Row {
                 anchors.centerIn: parent
-                text: "Apply Settings"
-                color: applyArea.containsMouse ? theme.textOnPrimaryContainer : theme.textOnPrimary
-                font.family: theme.fontBody
-                font.pixelSize: 12
-                font.bold: true
+                spacing: 6
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "security"
+                    color: applyArea.containsMouse ? theme.textOnPrimaryContainer : theme.textOnPrimary
+                    font.family: theme.fontIcon
+                    font.pixelSize: 15
+                }
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Apply Settings"
+                    color: applyArea.containsMouse ? theme.textOnPrimaryContainer : theme.textOnPrimary
+                    font.family: theme.fontBody
+                    font.pixelSize: 12
+                    font.bold: true
+                }
             }
             MouseArea {
                 id: applyArea

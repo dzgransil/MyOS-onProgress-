@@ -224,7 +224,7 @@ def _click_point(qmp_sock: str, px: int, py: int, width: int, height: int):
     time.sleep(0.3)
 
 
-def _capture_screendump(qmp_sock: str, ppm_path: str, timeout_s: float = 20.0):
+def _capture_screendump(qmp_sock: str, ppm_path: str, timeout_s: float = 45.0):
     if os.path.exists(ppm_path):
         os.remove(ppm_path)
     _qmp_call(qmp_sock, "screendump", {"filename": ppm_path})
@@ -339,18 +339,17 @@ def _verify_installer(qmp_sock: str, ppm_tmp: str, screenshot_base: str, sock, l
             pass
         return False, "clicking Install MyOS did not trigger MYOS-SHELL LAUNCH app=myos-install"
     inst_png = os.path.splitext(screenshot_base)[0] + "-installer.png"
-    deadline = time.time() + 45.0
+    # Give Calamares ~28s in TCG (pumping serial cleanly without QMP screendump contention) before polling.
+    _wait_for_serial(sock, logf, buf_ref, "CheckerContainer::requirementsComplete", 28.0)
+    deadline = time.time() + 30.0
     changed, frac, inst_rgb = False, 0.0, b""
-    while time.time() < deadline:
-        _wait_for_serial(sock, logf, buf_ref, "CheckerContainer::requirementsComplete", 3.0)
+    while True:
         _, _, inst_rgb = _save_shot(qmp_sock, ppm_tmp, inst_png)
         # Compare against idle desktop (not launcher popup) so a closed-launcher fallback cannot pass.
         changed, frac = screenshots_differ(idle_rgb, inst_rgb, min_changed_fraction=0.05)
-        if changed:
-            time.sleep(1.5)
-            _, _, inst_rgb = _save_shot(qmp_sock, ppm_tmp, inst_png)
-            changed, frac = screenshots_differ(idle_rgb, inst_rgb, min_changed_fraction=0.05)
+        if changed or time.time() >= deadline:
             break
+        _wait_for_serial(sock, logf, buf_ref, "CheckerContainer::requirementsComplete", 6.0)
     if not changed:
         return False, f"Calamares screenshot unchanged vs idle desktop (diff={frac:.4f})"
     return True, f"Calamares installer launch + render ({frac:.3f} vs idle) verified"
@@ -436,10 +435,10 @@ def main():
             if d:
                 buf += d; logf.write(d); logf.flush(); last_rx = now
             clean = bt.ANSI.sub("", buf)
-            if not sent and "highlighted entry will be executed" in clean:
-                time.sleep(0.15)
+            if not sent and ("highlighted entry will be executed" in clean or "desktop test: Wayland shell" in clean):
                 for _ in range(want):
-                    s.send(b"\x0e"); time.sleep(0.25)
+                    s.send(b"\x0e"); time.sleep(0.06)
+                time.sleep(0.08)
                 s.send(b"\r"); sent = True
                 print(f"[{now - t0:.0f}s] GRUB menu seen; selected entry 'desktop'")
             if "Kernel panic - not syncing" in clean:

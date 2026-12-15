@@ -123,17 +123,16 @@ Rectangle {
             spacing: 10
 
             Rectangle {
-                width: 24
-                height: 24
-                radius: 12
+                width: 26
+                height: 26
+                radius: 13
                 color: theme.primaryContainer
                 Text {
                     anchors.centerIn: parent
-                    text: "M"
+                    text: "deployed_code"
                     color: theme.textOnPrimaryContainer
-                    font.family: theme.fontDisplay
-                    font.pixelSize: 12
-                    font.bold: true
+                    font.family: theme.fontIcon
+                    font.pixelSize: 16
                 }
             }
 
@@ -175,12 +174,15 @@ Rectangle {
                     id: netPillRow
                     anchors.centerIn: parent
                     spacing: 6
-                    Rectangle {
-                        width: 7; height: 7; radius: 3.5
+                    Text {
                         anchors.verticalCenter: parent.verticalCenter
+                        text: "wifi"
                         color: root.netLabel === "offline" ? theme.tertiary : theme.secondary
+                        font.family: theme.fontIcon
+                        font.pixelSize: 15
                     }
                     Text {
+                        anchors.verticalCenter: parent.verticalCenter
                         text: root.netLabel
                         color: theme.textOnSurface
                         font.family: theme.fontBody
@@ -191,18 +193,29 @@ Rectangle {
 
             Rectangle {
                 height: 26
-                width: audTxt.implicitWidth + 18
+                width: audRow.implicitWidth + 18
                 radius: 13
                 color: theme.surfaceHigh
                 border.width: 1
                 border.color: theme.outlineVariant
-                Text {
-                    id: audTxt
+                Row {
+                    id: audRow
                     anchors.centerIn: parent
-                    text: root.audioLabel
-                    color: theme.primary
-                    font.family: theme.fontBody
-                    font.pixelSize: 12
+                    spacing: 5
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "volume_up"
+                        color: theme.primary
+                        font.family: theme.fontIcon
+                        font.pixelSize: 15
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: root.audioLabel
+                        color: theme.primary
+                        font.family: theme.fontBody
+                        font.pixelSize: 12
+                    }
                 }
             }
 
@@ -286,20 +299,31 @@ Rectangle {
                         visible: root.isLiveSession
                         Layout.alignment: Qt.AlignHCenter
                         Layout.topMargin: 6
-                        Layout.preferredWidth: 164
+                        Layout.preferredWidth: 176
                         Layout.preferredHeight: 36
-                        width: 164
+                        width: 176
                         height: 36
                         radius: 18
                         color: installHeroArea.containsMouse ? "#C3DAFF" : theme.primary
 
-                        Text {
+                        Row {
                             anchors.centerIn: parent
-                            text: "Install MyOS"
-                            color: theme.textOnPrimary
-                            font.family: theme.fontDisplay
-                            font.pixelSize: 13
-                            font.bold: true
+                            spacing: 7
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "download"
+                                color: theme.textOnPrimary
+                                font.family: theme.fontIcon
+                                font.pixelSize: 18
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: "Install MyOS"
+                                color: theme.textOnPrimary
+                                font.family: theme.fontDisplay
+                                font.pixelSize: 13
+                                font.bold: true
+                            }
                         }
                         MouseArea {
                             id: installHeroArea
@@ -361,10 +385,10 @@ Rectangle {
 
                         Repeater {
                             model: [
-                                { title: "Network", sub: root.netLabel, active: root.netLabel !== "offline", action: "cc" },
-                                { title: "Audio", sub: root.audioLabel, active: root.audioLabel !== "Standby", action: "none" },
-                                { title: "Aero Glass", sub: "Enabled", active: true, action: "none" },
-                                { title: "Night Light", sub: root.nightLightOn ? "Warm" : "Off", active: root.nightLightOn, action: "night" }
+                                { icon: "wifi", title: "Network", sub: root.netLabel, active: root.netLabel !== "offline", action: "cc" },
+                                { icon: "volume_up", title: "Audio", sub: root.audioLabel, active: root.audioLabel !== "Standby", action: "none" },
+                                { icon: "blur_on", title: "Aero Glass", sub: "Enabled", active: true, action: "none" },
+                                { icon: "nightlight", title: "Night Light", sub: root.nightLightOn ? "Warm" : "Off", active: root.nightLightOn, action: "night" }
                             ]
 
                             delegate: Rectangle {
@@ -375,24 +399,35 @@ Rectangle {
                                 border.width: 1
                                 border.color: modelData.active ? theme.primary : theme.outlineVariant
 
-                                Column {
+                                Row {
                                     anchors.verticalCenter: parent.verticalCenter
                                     anchors.left: parent.left
-                                    anchors.leftMargin: 16
-                                    spacing: 1
+                                    anchors.leftMargin: 14
+                                    spacing: 10
                                     Text {
-                                        text: modelData.title
-                                        color: modelData.active ? theme.textOnPrimary : theme.textOnSurface
-                                        font.family: theme.fontBody
-                                        font.pixelSize: 12
-                                        font.bold: true
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        text: modelData.icon
+                                        color: modelData.active ? theme.textOnPrimary : theme.primary
+                                        font.family: theme.fontIcon
+                                        font.pixelSize: 20
                                     }
-                                    Text {
-                                        text: modelData.sub
-                                        color: modelData.active ? theme.textOnPrimary : theme.textOnSurfaceVariant
-                                        font.family: theme.fontBody
-                                        font.pixelSize: 11
-                                        opacity: 0.85
+                                    Column {
+                                        anchors.verticalCenter: parent.verticalCenter
+                                        spacing: 1
+                                        Text {
+                                            text: modelData.title
+                                            color: modelData.active ? theme.textOnPrimary : theme.textOnSurface
+                                            font.family: theme.fontBody
+                                            font.pixelSize: 12
+                                            font.bold: true
+                                        }
+                                        Text {
+                                            text: modelData.sub
+                                            color: modelData.active ? theme.textOnPrimary : theme.textOnSurfaceVariant
+                                            font.family: theme.fontBody
+                                            font.pixelSize: 11
+                                            opacity: 0.85
+                                        }
                                     }
                                 }
 
@@ -538,10 +573,20 @@ Rectangle {
                 border.width: 1
                 border.color: searchField.activeFocus ? theme.primary : theme.outlineVariant
 
+                Text {
+                    anchors.left: parent.left
+                    anchors.leftMargin: 14
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "search"
+                    color: searchField.activeFocus ? theme.primary : theme.textOnSurfaceVariant
+                    font.family: theme.fontIcon
+                    font.pixelSize: 18
+                }
+
                 TextInput {
                     id: searchField
                     anchors.fill: parent
-                    anchors.leftMargin: 18
+                    anchors.leftMargin: 40
                     anchors.rightMargin: 18
                     verticalAlignment: TextInput.AlignVCenter
                     color: theme.textOnSurface
@@ -619,10 +664,10 @@ Rectangle {
 
             Repeater {
                 model: [
-                    { appId: "myos-about", title: "System Info", sub: "Hardware & DRM", badge: "SI", bg: "#1B75D0", fg: "#FDFBFF" },
-                    { appId: "foot", title: "Terminal", sub: "Wayland shell", badge: ">_", bg: "#0B0E14", fg: "#59DBC7" },
-                    { appId: "myos-control-center", title: "Control Center", sub: "Polkit & Settings", badge: "CC", bg: "#00A694", fg: "#00332C" },
-                    { appId: "myos-about", title: "Diagnostics", sub: "Kernel & Audio", badge: "DX", bg: "#414752", fg: "#E0E2EA" }
+                    { appId: "myos-about", title: "System Info", sub: "Hardware & DRM", badge: "monitoring", bg: "#1B75D0", fg: "#FDFBFF" },
+                    { appId: "foot", title: "Terminal", sub: "Wayland shell", badge: "terminal", bg: "#0B0E14", fg: "#59DBC7" },
+                    { appId: "myos-control-center", title: "Control Center", sub: "Polkit & Settings", badge: "tune", bg: "#00A694", fg: "#00332C" },
+                    { appId: "myos-about", title: "Diagnostics", sub: "Kernel & Audio", badge: "memory", bg: "#414752", fg: "#E0E2EA" }
                 ]
 
                 delegate: Rectangle {
@@ -650,9 +695,8 @@ Rectangle {
                                 anchors.centerIn: parent
                                 text: modelData.badge
                                 color: modelData.fg
-                                font.family: theme.fontMono
-                                font.pixelSize: 14
-                                font.bold: true
+                                font.family: theme.fontIcon
+                                font.pixelSize: 22
                             }
                         }
 
@@ -711,10 +755,10 @@ Rectangle {
 
                 Repeater {
                     model: [
-                        { label: "Control Center", appId: "myos-control-center", liveOnly: false },
-                        { label: "System Monitor", appId: "myos-about", liveOnly: false },
-                        { label: "Open Terminal", appId: "foot", liveOnly: false },
-                        { label: "Install MyOS", appId: "myos-install", liveOnly: true }
+                        { label: "Control Center", icon: "settings", appId: "myos-control-center", liveOnly: false },
+                        { label: "System Monitor", icon: "monitoring", appId: "myos-about", liveOnly: false },
+                        { label: "Open Terminal", icon: "terminal", appId: "foot", liveOnly: false },
+                        { label: "Install MyOS", icon: "download", appId: "myos-install", liveOnly: true }
                     ]
 
                     delegate: Rectangle {
@@ -726,15 +770,26 @@ Rectangle {
                         radius: 10
                         color: placeArea.containsMouse ? theme.surfaceHigh : "transparent"
 
-                        Text {
+                        Row {
                             anchors.verticalCenter: parent.verticalCenter
                             anchors.left: parent.left
                             anchors.leftMargin: 10
-                            text: modelData.label
-                            color: modelData.liveOnly ? theme.primary : theme.textOnSurface
-                            font.family: theme.fontBody
-                            font.pixelSize: 12
-                            font.bold: modelData.liveOnly
+                            spacing: 8
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: modelData.icon
+                                color: modelData.liveOnly ? theme.primary : theme.textOnSurfaceVariant
+                                font.family: theme.fontIcon
+                                font.pixelSize: 16
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: modelData.label
+                                color: modelData.liveOnly ? theme.primary : theme.textOnSurface
+                                font.family: theme.fontBody
+                                font.pixelSize: 12
+                                font.bold: modelData.liveOnly
+                            }
                         }
                         MouseArea {
                             id: placeArea
@@ -835,13 +890,24 @@ Rectangle {
                 border.width: 1
                 border.color: root.launcherOpen ? theme.textOnPrimaryContainer : theme.primary
 
-                Text {
+                Row {
                     anchors.centerIn: parent
-                    text: "Start"
-                    color: (root.launcherOpen || startMouse.containsMouse) ? theme.textOnPrimaryContainer : theme.textOnPrimary
-                    font.family: theme.fontDisplay
-                    font.pixelSize: 14
-                    font.bold: true
+                    spacing: 6
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "deployed_code"
+                        color: (root.launcherOpen || startMouse.containsMouse) ? theme.textOnPrimaryContainer : theme.textOnPrimary
+                        font.family: theme.fontIcon
+                        font.pixelSize: 17
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Start"
+                        color: (root.launcherOpen || startMouse.containsMouse) ? theme.textOnPrimaryContainer : theme.textOnPrimary
+                        font.family: theme.fontDisplay
+                        font.pixelSize: 14
+                        font.bold: true
+                    }
                 }
 
                 MouseArea {
@@ -897,11 +963,10 @@ Rectangle {
                 border.color: theme.outlineVariant
                 Text {
                     anchors.centerIn: parent
-                    text: "WL"
+                    text: "desktop_windows"
                     color: theme.secondary
-                    font.family: theme.fontMono
-                    font.pixelSize: 11
-                    font.bold: true
+                    font.family: theme.fontIcon
+                    font.pixelSize: 18
                 }
             }
         }

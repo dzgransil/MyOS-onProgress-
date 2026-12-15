@@ -1,14 +1,22 @@
 /* Stitch Aero + Material You theme for MyOS Calamares Installer */
 
-QWidget, QMainWindow, QDialog {
-    background-color: #111318;
+* {
     color: #E0E2EA;
-    font-family: "DejaVu Sans", sans-serif;
+    font-family: "Geist", "DejaVu Sans", sans-serif;
+}
+
+QWidget, QMainWindow, QDialog, QFrame, QStackedWidget, QScrollArea {
+    background-color: #101319;
+    color: #E0E2EA;
     font-size: 13px;
 }
 
+#mainApp {
+    background-color: #101319;
+}
+
 #sidebarApp {
-    background-color: #111318;
+    background-color: #181C21;
     border-right: 1px solid #414752;
 }
 
@@ -17,29 +25,52 @@ QFrame#navigation {
     border-top: 1px solid #414752;
 }
 
-QLabel {
+QLabel, QCheckBox, QRadioButton, QGroupBox {
     color: #E0E2EA;
     background-color: transparent;
+}
+
+QLabel#mainText, QLabel#label {
+    color: #E0E2EA;
+    font-family: "Space Grotesk", "Geist", "DejaVu Sans", sans-serif;
 }
 
 QPushButton {
     background-color: #272A30;
     color: #E0E2EA;
     border: 1px solid #414752;
-    border-radius: 14px;
+    border-radius: 16px;
     padding: 7px 16px;
+    font-family: "Geist", "DejaVu Sans", sans-serif;
     font-weight: 600;
 }
 
 QPushButton:hover {
-    background-color: #32353C;
+    background-color: #32353B;
     border-color: #A6C8FF;
+}
+
+QPushButton#aboutButton {
+    qproperty-icon: url(/etc/calamares/branding/myos/icon-about.svg);
+    qproperty-iconSize: 15px;
+}
+
+QPushButton#backButton {
+    qproperty-icon: url(/etc/calamares/branding/myos/icon-back.svg);
+    qproperty-iconSize: 15px;
+}
+
+QPushButton#cancelButton, QPushButton#quitButton {
+    qproperty-icon: url(/etc/calamares/branding/myos/icon-close.svg);
+    qproperty-iconSize: 14px;
 }
 
 QPushButton:default, QPushButton#nextButton, QPushButton#installButton {
     background-color: #A6C8FF;
     color: #00315F;
     border: 1px solid #A6C8FF;
+    qproperty-icon: url(/etc/calamares/branding/myos/icon-next.svg);
+    qproperty-iconSize: 15px;
 }
 
 QPushButton:default:hover, QPushButton#nextButton:hover, QPushButton#installButton:hover {
@@ -48,18 +79,35 @@ QPushButton:default:hover, QPushButton#nextButton:hover, QPushButton#installButt
 
 QPushButton:disabled {
     background-color: #1D2026;
-    color: #727986;
+    color: #717783;
     border-color: #2D3139;
 }
 
-QLineEdit, QComboBox, QSpinBox, QTextEdit, QPlainTextEdit, QListView, QTreeView {
+QLineEdit, QComboBox, QSpinBox, QTextEdit, QPlainTextEdit, QListView, QTreeView, QTextBrowser {
     background-color: #1D2026;
     color: #E0E2EA;
     border: 1px solid #414752;
     border-radius: 10px;
-    padding: 5px 10px;
+    padding: 6px 10px;
     selection-background-color: #1B75D0;
     selection-color: #FDFBFF;
+}
+
+QComboBox QAbstractItemView {
+    background-color: #1D2026;
+    color: #E0E2EA;
+    border: 1px solid #414752;
+    selection-background-color: #1B75D0;
+    selection-color: #FDFBFF;
+}
+
+QHeaderView::section {
+    background-color: #181C21;
+    color: #C1C6D4;
+    border: none;
+    border-bottom: 1px solid #414752;
+    padding: 6px 10px;
+    font-weight: 600;
 }
 
 QComboBox:focus, QLineEdit:focus {
@@ -79,7 +127,18 @@ QProgressBar::chunk {
     border-radius: 7px;
 }
 
+QScrollBar:vertical {
+    background-color: #101319;
+    width: 10px;
+    margin: 2px;
+}
+
+QScrollBar::handle:vertical {
+    background-color: #414752;
+    border-radius: 5px;
+    min-height: 24px;
+}
+
 QCheckBox, QRadioButton {
-    color: #E0E2EA;
     spacing: 8px;
 }

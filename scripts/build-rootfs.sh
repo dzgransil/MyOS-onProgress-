@@ -76,6 +76,7 @@ while IFS= read -r rel; do
   fi
 done < <(cd "$ROOT/image/overlay" && find .)
 chmod 0755 "$RFS/usr/local/lib/myos/selftest.sh" "$RFS/usr/local/lib/myos/myos-session.sh" "$RFS/usr/local/lib/myos/postinstall.sh" "$RFS/usr/local/bin/myos-shell" "$RFS/usr/local/bin/myos-about" "$RFS/usr/local/bin/myos-control-center" "$RFS/usr/local/bin/myos-install"
+chroot "$RFS" fc-cache -f >/dev/null 2>&1 || true
 ln -sf /run/systemd/resolve/stub-resolv.conf "$RFS/etc/resolv.conf"
 # Enabling units without a running systemd: --root works on a plain directory.
 systemctl --root="$RFS" enable systemd-networkd.service systemd-resolved.service myos-selftest.service myos-wayland.service myos-sysd.service >/dev/null

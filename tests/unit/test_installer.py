@@ -76,12 +76,40 @@ class InstallerTests(unittest.TestCase):
         self.assertIn("componentName: myos", desc_txt)
         self.assertIn('bootloaderEntryName: "MyOS"', desc_txt)
         self.assertIn('slideshow: "show.qml"', desc_txt)
-        for asset in ("myos-logo.png", "myos-welcome.png", "show.qml", "stylesheet.qss"):
+        for asset in (
+            "myos-logo.png",
+            "myos-welcome.png",
+            "show.qml",
+            "stylesheet.qss",
+            "icon-about.svg",
+            "icon-back.svg",
+            "icon-next.svg",
+            "icon-close.svg",
+        ):
             path = os.path.join(bdir, asset)
             self.assertTrue(os.path.isfile(path), f"Missing branding asset: {asset}")
             if asset.endswith(".png"):
                 with open(path, "rb") as img:
                     self.assertEqual(img.read(8), b"\x89PNG\r\n\x1a\n")
+
+    def test_stitch_fonts_bundled_and_wired(self):
+        fonts_dir = os.path.join(_ROOT, "image", "overlay", "usr", "local", "share", "fonts", "myos")
+        for font_file in (
+            "SpaceGrotesk-Bold.ttf",
+            "Geist-Regular.ttf",
+            "GeistMono-Regular.ttf",
+            "MaterialSymbolsOutlined-Regular.ttf",
+        ):
+            path = os.path.join(fonts_dir, font_file)
+            self.assertTrue(os.path.isfile(path), f"Missing font file: {font_file}")
+            with open(path, "rb") as fh:
+                self.assertIn(fh.read(4), (b"\x00\x01\x00\x00", b"OTTO", b"true"))
+
+        theme_path = os.path.join(_ROOT, "image", "overlay", "usr", "local", "share", "myos", "shell", "Theme.qml")
+        with open(theme_path, encoding="utf-8") as fh:
+            theme_txt = fh.read()
+        for fam in ("Space Grotesk", "Geist", "Geist Mono", "Material Symbols Outlined"):
+            self.assertIn(fam, theme_txt)
 
     def test_shell_and_rootfs_wiring(self):
         self.assertTrue(os.path.isfile(_WRAPPER_PATH))

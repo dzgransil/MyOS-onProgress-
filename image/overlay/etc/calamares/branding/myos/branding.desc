@@ -26,7 +26,7 @@ images:
     productWelcome:      "myos-welcome.png"
 
 style:
-    SidebarBackground:        "#111318"
+    SidebarBackground:        "#181C21"
     SidebarText:              "#E0E2EA"
     SidebarTextCurrent:       "#00315F"
     SidebarBackgroundCurrent: "#A6C8FF"

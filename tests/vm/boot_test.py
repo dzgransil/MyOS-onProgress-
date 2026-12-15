@@ -116,10 +116,10 @@ def main():
             except OSError: reason = "serial socket closed"; break
             if d: buf += d; logf.write(d); logf.flush(); last_rx = now
             clean = ANSI.sub("", buf)
-            if not sent and "highlighted entry will be executed" in clean:      # GRUB menu fully drawn
-                menu_at = now - t0; time.sleep(0.15)
-                for _ in range(want): s.send(b"\x0e"); time.sleep(0.25)   # Ctrl-N x N (single-byte, no CSI split)
-                s.send(b"\r"); sent = True
+            if not sent and ("highlighted entry will be executed" in clean or "desktop test: Wayland shell" in clean):
+                menu_at = now - t0
+                for _ in range(want): s.send(b"\x0e"); time.sleep(0.06)   # Ctrl-N x N (single-byte, fast)
+                time.sleep(0.08); s.send(b"\r"); sent = True
                 print(f"[{menu_at:.0f}s] GRUB menu seen; selected entry '{a.entry}'")
             if "Kernel panic - not syncing" in clean: reason = "guest kernel panic"; verdict = 1; break
             if re.search(r"MYOS-TEST DONE (?:PASS|FAIL)\b", clean): reason = "complete DONE marker"; verdict = None; break

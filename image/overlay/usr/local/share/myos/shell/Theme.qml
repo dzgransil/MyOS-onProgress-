@@ -2,9 +2,10 @@ import QtQuick
 
 // Canonical MyOS Stitch Design System tokens (Windows 7 Aero + Material You Dark).
 QtObject {
-    readonly property string fontDisplay: "DejaVu Sans"
-    readonly property string fontBody: "DejaVu Sans"
-    readonly property string fontMono: "DejaVu Sans Mono"
+    readonly property string fontDisplay: "Space Grotesk"
+    readonly property string fontBody: "Geist"
+    readonly property string fontMono: "Geist Mono"
+    readonly property string fontIcon: "Material Symbols Outlined"
 
     // Brand & Semantic Accents
     readonly property color auroraCyan: "#36BEAC"

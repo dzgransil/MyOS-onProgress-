@@ -42,11 +42,10 @@ Rectangle {
                 color: theme.secondaryContainer
                 Text {
                     anchors.centerIn: parent
-                    text: "M"
+                    text: "monitoring"
                     color: theme.textOnSecondary
-                    font.family: theme.fontDisplay
-                    font.pixelSize: 14
-                    font.bold: true
+                    font.family: theme.fontIcon
+                    font.pixelSize: 18
                 }
             }
 
@@ -70,15 +69,26 @@ Rectangle {
             Item { Layout.fillWidth: true }
 
             Rectangle {
-                width: 78; height: 32; radius: 16
+                width: 82; height: 32; radius: 16
                 color: closeArea.containsMouse ? theme.error : theme.errorContainer
-                Text {
+                Row {
                     anchors.centerIn: parent
-                    text: "Close"
-                    color: closeArea.containsMouse ? "#690005" : theme.error
-                    font.family: theme.fontBody
-                    font.pixelSize: 12
-                    font.bold: true
+                    spacing: 4
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "close"
+                        color: closeArea.containsMouse ? "#690005" : theme.error
+                        font.family: theme.fontIcon
+                        font.pixelSize: 15
+                    }
+                    Text {
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: "Close"
+                        color: closeArea.containsMouse ? "#690005" : theme.error
+                        font.family: theme.fontBody
+                        font.pixelSize: 12
+                        font.bold: true
+                    }
                 }
                 MouseArea {
                     id: closeArea
@@ -106,9 +116,9 @@ Rectangle {
 
             Repeater {
                 model: [
-                    { label: "MEMORY", val: typeof aboutBridge !== "undefined" ? aboutBridge.memInfo : "unknown", col: theme.primary },
-                    { label: "UPTIME", val: typeof aboutBridge !== "undefined" ? aboutBridge.uptimeInfo : "0s", col: theme.secondary },
-                    { label: "AUDIO", val: typeof aboutBridge !== "undefined" ? aboutBridge.audioInfo : "PipeWire", col: theme.textOnSurface }
+                    { icon: "memory", label: "MEMORY", val: typeof aboutBridge !== "undefined" ? aboutBridge.memInfo : "unknown", col: theme.primary },
+                    { icon: "monitoring", label: "UPTIME", val: typeof aboutBridge !== "undefined" ? aboutBridge.uptimeInfo : "0s", col: theme.secondary },
+                    { icon: "volume_up", label: "AUDIO", val: typeof aboutBridge !== "undefined" ? aboutBridge.audioInfo : "PipeWire", col: theme.textOnSurface }
                 ]
 
                 delegate: Rectangle {
@@ -123,12 +133,23 @@ Rectangle {
                         anchors.fill: parent
                         anchors.margins: 14
                         spacing: 4
-                        Text {
-                            text: modelData.label
-                            color: theme.textOnSurfaceVariant
-                            font.family: theme.fontBody
-                            font.pixelSize: 10
-                            font.bold: true
+                        Row {
+                            spacing: 6
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: modelData.icon
+                                color: modelData.col
+                                font.family: theme.fontIcon
+                                font.pixelSize: 15
+                            }
+                            Text {
+                                anchors.verticalCenter: parent.verticalCenter
+                                text: modelData.label
+                                color: theme.textOnSurfaceVariant
+                                font.family: theme.fontBody
+                                font.pixelSize: 10
+                                font.bold: true
+                            }
                         }
                         Text {
                             width: parent.width
@@ -160,10 +181,10 @@ Rectangle {
 
                 Repeater {
                     model: [
-                        { k: "Operating System", v: typeof aboutBridge !== "undefined" ? aboutBridge.osInfo : "MyOS 0.1.0" },
-                        { k: "Kernel", v: typeof aboutBridge !== "undefined" ? aboutBridge.kernelInfo : "6.8" },
-                        { k: "Display / Compositor", v: typeof aboutBridge !== "undefined" ? aboutBridge.graphicsInfo : "Wayland" },
-                        { k: "Network", v: typeof aboutBridge !== "undefined" ? aboutBridge.networkInfo : "none" }
+                        { icon: "deployed_code", k: "Operating System", v: typeof aboutBridge !== "undefined" ? aboutBridge.osInfo : "MyOS 0.1.0" },
+                        { icon: "terminal", k: "Kernel", v: typeof aboutBridge !== "undefined" ? aboutBridge.kernelInfo : "6.8" },
+                        { icon: "desktop_windows", k: "Display / Compositor", v: typeof aboutBridge !== "undefined" ? aboutBridge.graphicsInfo : "Wayland" },
+                        { icon: "wifi", k: "Network", v: typeof aboutBridge !== "undefined" ? aboutBridge.networkInfo : "none" }
                     ]
 
                     delegate: Rectangle {
@@ -178,9 +199,17 @@ Rectangle {
                             anchors.fill: parent
                             anchors.leftMargin: 14
                             anchors.rightMargin: 14
+                            spacing: 10
 
                             Text {
-                                Layout.preferredWidth: 165
+                                text: modelData.icon
+                                color: theme.primary
+                                font.family: theme.fontIcon
+                                font.pixelSize: 18
+                            }
+
+                            Text {
+                                Layout.preferredWidth: 155
                                 text: modelData.k
                                 color: theme.primary
                                 font.family: theme.fontBody
