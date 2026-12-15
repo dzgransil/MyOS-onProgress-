@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Install MyOS
+Comment=Install MyOS to disk with Calamares
+Exec=/usr/local/bin/myos-install
+Icon=/etc/calamares/branding/myos/myos-logo.png
+Terminal=false
+Categories=System;
+StartupNotify=true

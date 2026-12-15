@@ -16,6 +16,7 @@ QML_PATH = "/usr/local/share/myos/shell/Main.qml"
 ALLOWED_APPS = {
     "myos-about": ["/usr/local/bin/myos-about"],
     "myos-control-center": ["/usr/local/bin/myos-control-center"],
+    "myos-install": ["/usr/local/bin/myos-install"],
     "foot": ["/usr/bin/foot"],
 }
 
@@ -118,6 +119,10 @@ class ShellBridge(QObject):
     @pyqtProperty(str, constant=True)
     def kernelVersion(self) -> str:
         return self._kernel
+
+    @pyqtProperty(bool, constant=True)
+    def liveSession(self) -> bool:
+        return not os.path.exists("/etc/myos-installed") and os.path.exists("/usr/local/bin/myos-install")
 
     @pyqtProperty(str, constant=True)
     def userHost(self) -> str:

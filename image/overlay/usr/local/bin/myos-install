@@ -1,0 +1,48 @@
+#!/bin/bash
+# Launch Calamares installer with MyOS Stitch branding on the active Wayland session.
+set -euo pipefail
+
+[ -x /usr/bin/calamares ] || {
+  echo "myos-install: /usr/bin/calamares is not installed" >&2
+  exit 1
+}
+
+export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-wayland}"
+export QT_WAYLAND_DISABLE_WINDOWDECORATION=1
+
+if [ "$(id -u)" -eq 0 ]; then
+  exec /usr/bin/calamares -D6 "$@"
+fi
+
+LIVE_RUNTIME="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}"
+WAYLAND_NAME="${WAYLAND_DISPLAY:-wayland-0}"
+if [ "${WAYLAND_NAME#/}" = "$WAYLAND_NAME" ]; then
+  WAYLAND_SOCK="${LIVE_RUNTIME}/${WAYLAND_NAME}"
+else
+  WAYLAND_SOCK="$WAYLAND_NAME"
+fi
+
+echo "myos-install: launching Calamares via sudo (sock=${WAYLAND_SOCK})" >&2
+exec sudo -n /bin/bash -c '
+  set -euo pipefail
+  SOCK="$1"; shift
+  QT_QPA="$1"; shift
+  QT_QB="$1"; shift
+  DISP="$1"; shift
+  XAUTH="$1"; shift
+  RUNTIME_DIR="/run/myos-calamares-runtime"
+  mkdir -p "$RUNTIME_DIR"
+  chown root:root "$RUNTIME_DIR"
+  chmod 0700 "$RUNTIME_DIR"
+  if [ -S "$SOCK" ]; then
+    ln -sf "$SOCK" "${RUNTIME_DIR}/wayland-0"
+    export WAYLAND_DISPLAY="wayland-0"
+  fi
+  export XDG_RUNTIME_DIR="$RUNTIME_DIR"
+  export QT_QPA_PLATFORM="$QT_QPA"
+  export QT_WAYLAND_DISABLE_WINDOWDECORATION=1
+  [ -z "$QT_QB" ] || export QT_QUICK_BACKEND="$QT_QB"
+  [ -z "$DISP" ] || export DISPLAY="$DISP"
+  [ -z "$XAUTH" ] || export XAUTHORITY="$XAUTH"
+  exec /usr/bin/calamares -D6 "$@"
+' -- "$WAYLAND_SOCK" "$QT_QPA_PLATFORM" "${QT_QUICK_BACKEND:-}" "${DISPLAY:-}" "${XAUTHORITY:-}" "$@"

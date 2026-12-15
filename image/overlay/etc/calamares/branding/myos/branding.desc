@@ -1,0 +1,38 @@
+---
+componentName: myos
+
+welcomeStyleCalamares: false
+welcomeExpandingLogo: true
+
+windowExpanding: normal
+windowSize: 900px,600px
+windowPlacement: center
+
+sidebar: widget
+navigation: widget
+
+strings:
+    productName:         "MyOS"
+    shortProductName:    "MyOS"
+    version:             "0.1.0"
+    shortVersion:        "0.1.0"
+    versionedName:       "MyOS 0.1.0 (Aero)"
+    shortVersionedName:  "MyOS 0.1.0"
+    bootloaderEntryName: "MyOS"
+
+images:
+    productIcon:         "myos-logo.png"
+    productLogo:         "myos-logo.png"
+    productWelcome:      "myos-welcome.png"
+
+style:
+    SidebarBackground:        "#111318"
+    SidebarText:              "#E0E2EA"
+    SidebarTextCurrent:       "#00315F"
+    SidebarBackgroundCurrent: "#A6C8FF"
+
+slideshow: "show.qml"
+slideshowAPI: 2
+
+uploadServer:
+    type: "none"

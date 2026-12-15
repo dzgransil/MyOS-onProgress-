@@ -46,7 +46,9 @@ APT
       qt6-wayland qt6-qpa-plugins qml6-module-qtqml qml6-module-qtqml-models \
       qml6-module-qtqml-workerscript qml6-module-qtquick qml6-module-qtquick-controls \
       qml6-module-qtquick-layouts qml6-module-qtquick-window \
-      python3-pyqt6 python3-pyqt6.qtquick python3-pyqt6.qtqml
+      python3-pyqt6 python3-pyqt6.qtquick python3-pyqt6.qtqml \
+      calamares qtwayland5 dosfstools btrfs-progs cryptsetup squashfs-tools efibootmgr \
+      grub-pc-bin grub-efi-amd64-bin grub-efi-amd64-signed shim-signed
     rm -f /usr/sbin/policy-rc.d
     locale-gen en_US.UTF-8
     apt-get clean; rm -rf /var/lib/apt/lists/*'
@@ -73,7 +75,7 @@ while IFS= read -r rel; do
     [ -L "$target" ] || chmod go-w "$target"
   fi
 done < <(cd "$ROOT/image/overlay" && find .)
-chmod 0755 "$RFS/usr/local/lib/myos/selftest.sh" "$RFS/usr/local/lib/myos/myos-session.sh" "$RFS/usr/local/bin/myos-shell" "$RFS/usr/local/bin/myos-about" "$RFS/usr/local/bin/myos-control-center"
+chmod 0755 "$RFS/usr/local/lib/myos/selftest.sh" "$RFS/usr/local/lib/myos/myos-session.sh" "$RFS/usr/local/lib/myos/postinstall.sh" "$RFS/usr/local/bin/myos-shell" "$RFS/usr/local/bin/myos-about" "$RFS/usr/local/bin/myos-control-center" "$RFS/usr/local/bin/myos-install"
 ln -sf /run/systemd/resolve/stub-resolv.conf "$RFS/etc/resolv.conf"
 # Enabling units without a running systemd: --root works on a plain directory.
 systemctl --root="$RFS" enable systemd-networkd.service systemd-resolved.service myos-selftest.service myos-wayland.service myos-sysd.service >/dev/null

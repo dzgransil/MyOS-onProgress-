@@ -217,6 +217,8 @@ Rectangle {
         }
     }
 
+    readonly property bool isLiveSession: shellBridge ? shellBridge.liveSession : true
+
     // Center Workspace: Hero Identity + Right Telemetry/Quick Settings (Stitch Bento Cards)
     RowLayout {
         anchors.left: parent.left
@@ -238,7 +240,7 @@ Rectangle {
             Rectangle {
                 visible: !root.launcherOpen
                 width: Math.min(parent.width - 16, 460)
-                height: 172
+                height: root.isLiveSession ? 216 : 172
                 radius: 28
                 anchors.centerIn: parent
                 color: theme.glassSurface
@@ -279,6 +281,32 @@ Rectangle {
                         color: theme.secondary
                         font.family: theme.fontMono
                         font.pixelSize: 12
+                    }
+                    Rectangle {
+                        visible: root.isLiveSession
+                        Layout.alignment: Qt.AlignHCenter
+                        Layout.topMargin: 6
+                        Layout.preferredWidth: 164
+                        Layout.preferredHeight: 36
+                        width: 164
+                        height: 36
+                        radius: 18
+                        color: installHeroArea.containsMouse ? "#C3DAFF" : theme.primary
+
+                        Text {
+                            anchors.centerIn: parent
+                            text: "Install MyOS"
+                            color: theme.textOnPrimary
+                            font.family: theme.fontDisplay
+                            font.pixelSize: 13
+                            font.bold: true
+                        }
+                        MouseArea {
+                            id: installHeroArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onClicked: root.launchApp("myos-install")
+                        }
                     }
                 }
             }
@@ -683,14 +711,18 @@ Rectangle {
 
                 Repeater {
                     model: [
-                        { label: "Control Center", appId: "myos-control-center" },
-                        { label: "System Monitor", appId: "myos-about" },
-                        { label: "Open Terminal", appId: "foot" }
+                        { label: "Control Center", appId: "myos-control-center", liveOnly: false },
+                        { label: "System Monitor", appId: "myos-about", liveOnly: false },
+                        { label: "Open Terminal", appId: "foot", liveOnly: false },
+                        { label: "Install MyOS", appId: "myos-install", liveOnly: true }
                     ]
 
                     delegate: Rectangle {
+                        visible: !modelData.liveOnly || root.isLiveSession
                         Layout.fillWidth: true
-                        height: 34
+                        Layout.preferredHeight: visible ? 34 : 0
+                        implicitHeight: 34
+                        height: visible ? 34 : 0
                         radius: 10
                         color: placeArea.containsMouse ? theme.surfaceHigh : "transparent"
 
@@ -699,9 +731,10 @@ Rectangle {
                             anchors.left: parent.left
                             anchors.leftMargin: 10
                             text: modelData.label
-                            color: theme.textOnSurface
+                            color: modelData.liveOnly ? theme.primary : theme.textOnSurface
                             font.family: theme.fontBody
                             font.pixelSize: 12
+                            font.bold: modelData.liveOnly
                         }
                         MouseArea {
                             id: placeArea
@@ -716,6 +749,7 @@ Rectangle {
 
                 Rectangle {
                     Layout.fillWidth: true
+                    Layout.preferredHeight: 1
                     height: 1
                     color: theme.outlineVariant
                 }
