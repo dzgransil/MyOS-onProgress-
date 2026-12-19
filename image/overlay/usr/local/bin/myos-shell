@@ -17,6 +17,7 @@ ALLOWED_APPS = {
     "myos-about": ["/usr/local/bin/myos-about"],
     "myos-control-center": ["/usr/local/bin/myos-control-center"],
     "myos-install": ["/usr/local/bin/myos-install"],
+    "myos-software": ["/usr/local/bin/myos-software"],
     "foot": ["/usr/bin/foot"],
 }
 

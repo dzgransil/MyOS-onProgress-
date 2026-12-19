@@ -22,13 +22,13 @@ Status definitions match `docs/ROADMAP.md`: **Verified** (observed passing in au
 
 | Format / Runtime | Role in MyOS | Status | Notes |
 |---|---|---|---|
-| Ubuntu `24.04` `.deb` (CLI/base) | Core OS & native packages (`apt`) | **Verified** | `271` packages installed and verified via `dpkg-query`. |
-| Wayland + Qt6/QML desktop apps | Primary desktop shell & Control Center (M3–M5) | **Planned** | Not installed yet (`libwayland-client0` pulled only as a Mesa dependency). |
-| XWayland legacy X11 apps | Compatibility for non-Wayland Linux GUI apps | **Planned (M3/M7)** | Evaluated alongside KWin Wayland in M3. |
-| Flatpak | Primary sandboxed third-party Linux app format | **Planned (M7)** | `flatpak 1.14.6` available in `noble/universe`; not yet installed. |
-| AppImage | Portable single-file Linux apps | **Planned (M7)** | Requires FUSE userland (`libfuse2t64`) + desktop/permission wrapper. |
-| Snap (`snapd`) | Optional package backend | **Deferred (M7)** | Not installed; optional per architecture spec. |
-| Wine / Proton | Optional Windows application compatibility | **Deferred (M7)** | Not installed; optional per architecture spec. |
+| Ubuntu `24.04` `.deb` (CLI/base) | Core OS & native packages (`apt`) | **Verified** | `683` packages installed and verified via `dpkg-query`. |
+| Wayland + Qt6/QML desktop apps | Primary desktop shell, Settings & Software Center | **Verified** (VM) | `kwin-wayland`, `qt6-wayland`, PyQt6/QML desktop + ARGB rounded windows verified in QEMU TCG. |
+| XWayland legacy X11 apps | Compatibility for non-Wayland Linux GUI apps | **Partial** (VM) | `xwayland` + `mesa-utils` (`glxgears`) + active `DISPLAY` verified in live desktop & `t_compat`; full interactive X11 GUI render test pending. |
+| Flatpak | Primary sandboxed third-party Linux app format | **Partial** (VM) | `flatpak 1.14.6` + `flathub` remote + `xdg-desktop-portal-gtk` verified offline (`t_compat` & `myos-software`); live Flathub app install needs network test. |
+| AppImage | Portable single-file Linux apps | **Partial** (VM) | `libfuse2t64` + `fuse3` + `/dev/fuse` + `myos-appimage` ELF/Type-1/Type-2 verifier & `APPIMAGE_EXTRACT_AND_RUN` runner verified (`t_compat`); third-party GUI AppImage runtime test pending. |
+| Snap (`snapd`) | Optional package backend | **Deferred (M6+)** | Not installed; optional per architecture spec. |
+| Wine / Proton | Optional Windows application compatibility | **Deferred (M6+)** | Not installed; optional per architecture spec. |
 
 ## 3. Baseline Image Footprint (M3 Planning Reference)
 Measured on `feat/gpu-accel-probe` (`build/rootfs` = `1.7G`, plain ISO = `1,365,979,136` bytes / `1.3 GiB`):

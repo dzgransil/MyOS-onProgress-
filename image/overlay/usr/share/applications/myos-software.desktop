@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=MyOS Software Center
+Comment=Browse APT, Flatpak, AppImage, and XWayland applications
+Exec=/usr/local/bin/myos-software
+Terminal=false
+Categories=System;PackageManager;
+StartupNotify=true

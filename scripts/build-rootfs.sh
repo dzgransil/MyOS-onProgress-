@@ -48,7 +48,8 @@ APT
       qml6-module-qtquick-layouts qml6-module-qtquick-window \
       python3-pyqt6 python3-pyqt6.qtquick python3-pyqt6.qtqml \
       calamares qtwayland5 dosfstools btrfs-progs cryptsetup squashfs-tools efibootmgr \
-      grub-pc-bin grub-efi-amd64-bin grub-efi-amd64-signed shim-signed
+      grub-pc-bin grub-efi-amd64-bin grub-efi-amd64-signed shim-signed \
+      flatpak fuse3 libfuse2t64 xdg-desktop-portal xdg-desktop-portal-gtk desktop-file-utils mesa-utils
     rm -f /usr/sbin/policy-rc.d
     locale-gen en_US.UTF-8
     apt-get clean; rm -rf /var/lib/apt/lists/*'
@@ -75,8 +76,10 @@ while IFS= read -r rel; do
     [ -L "$target" ] || chmod go-w "$target"
   fi
 done < <(cd "$ROOT/image/overlay" && find .)
-chmod 0755 "$RFS/usr/local/lib/myos/selftest.sh" "$RFS/usr/local/lib/myos/myos-session.sh" "$RFS/usr/local/lib/myos/postinstall.sh" "$RFS/usr/local/bin/myos-shell" "$RFS/usr/local/bin/myos-about" "$RFS/usr/local/bin/myos-control-center" "$RFS/usr/local/bin/myos-install"
+chmod 0755 "$RFS/usr/local/lib/myos/selftest.sh" "$RFS/usr/local/lib/myos/myos-session.sh" "$RFS/usr/local/lib/myos/postinstall.sh" "$RFS/usr/local/bin/myos-shell" "$RFS/usr/local/bin/myos-about" "$RFS/usr/local/bin/myos-control-center" "$RFS/usr/local/bin/myos-install" "$RFS/usr/local/bin/myos-appimage" "$RFS/usr/local/bin/myos-software"
 chroot "$RFS" fc-cache -f >/dev/null 2>&1 || true
+chroot "$RFS" update-desktop-database /usr/share/applications >/dev/null 2>&1 || true
+chroot "$RFS" update-mime-database /usr/share/mime >/dev/null 2>&1 || true
 ln -sf /run/systemd/resolve/stub-resolv.conf "$RFS/etc/resolv.conf"
 # Enabling units without a running systemd: --root works on a plain directory.
 systemctl --root="$RFS" enable systemd-networkd.service systemd-resolved.service myos-selftest.service myos-wayland.service myos-sysd.service >/dev/null

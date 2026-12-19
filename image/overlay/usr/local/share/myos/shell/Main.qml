@@ -758,7 +758,8 @@ Rectangle {
                         { label: "Control Center", icon: "settings", appId: "myos-control-center", liveOnly: false },
                         { label: "System Monitor", icon: "monitoring", appId: "myos-about", liveOnly: false },
                         { label: "Open Terminal", icon: "terminal", appId: "foot", liveOnly: false },
-                        { label: "Install MyOS", icon: "download", appId: "myos-install", liveOnly: true }
+                        { label: "Install MyOS", icon: "download", appId: "myos-install", liveOnly: true },
+                        { label: "Software Center", icon: "shopping_bag", appId: "myos-software", liveOnly: false }
                     ]
 
                     delegate: Rectangle {

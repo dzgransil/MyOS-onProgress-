@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+"""AppImage compatibility inspector, discoverer, and runner for MyOS."""
+import argparse
+import glob
+import os
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+
+ELF_MAGIC = b"\x7fELF"
+APPIMAGE_TYPE1_MAGIC = b"AI\x01"
+APPIMAGE_TYPE2_MAGIC = b"AI\x02"
+DEFAULT_SEARCH_DIRS = ("~/Applications", "/opt/myos/apps")
+
+
+def inspect_appimage(path: str) -> dict:
+    """Inspect a candidate AppImage binary and report ELF/AppImage/FUSE readiness."""
+    abspath = os.path.abspath(os.path.expanduser(path))
+    if not os.path.isfile(abspath):
+        raise FileNotFoundError(f"AppImage not found: {abspath}")
+    with open(abspath, "rb") as fh:
+        header = fh.read(16)
+    if len(header) < 12 or header[:4] != ELF_MAGIC:
+        raise ValueError(f"Not an ELF executable/AppImage: {abspath}")
+
+    magic = header[8:11]
+    if magic == APPIMAGE_TYPE2_MAGIC:
+        kind = "appimage-type2"
+    elif magic == APPIMAGE_TYPE1_MAGIC:
+        kind = "appimage-type1"
+    else:
+        kind = "elf-binary"
+
+    return {
+        "path": abspath,
+        "kind": kind,
+        "size_bytes": os.path.getsize(abspath),
+        "executable": os.access(abspath, os.X_OK),
+        "dev_fuse": os.path.exists("/dev/fuse"),
+    }
+
+
+def discover_appimages(search_dirs=DEFAULT_SEARCH_DIRS) -> list[str]:
+    """Return sorted *.AppImage paths from standard or specified directories."""
+    found = []
+    for raw_dir in search_dirs:
+        d = os.path.expanduser(raw_dir)
+        if not os.path.isdir(d):
+            continue
+        for pat in ("*.AppImage", "*.appimage"):
+            found.extend(glob.glob(os.path.join(d, pat)))
+    return sorted(set(found))
+
+
+def run_appimage(path: str, extra_args=None, force_extract: bool = False) -> int:
+    """Execute an AppImage directly or via extract-and-run when FUSE is unavailable."""
+    info = inspect_appimage(path)
+    target = info["path"]
+    tmpdir = None
+    try:
+        if not info["executable"]:
+            try:
+                mode = os.stat(target).st_mode
+                os.chmod(target, mode | stat.S_IXUSR | stat.S_IXGRP)
+            except OSError:
+                tmpdir = tempfile.mkdtemp(prefix="myos-appimage-")
+                copy_path = os.path.join(tmpdir, os.path.basename(target))
+                shutil.copy2(target, copy_path)
+                os.chmod(copy_path, 0o755)
+                target = copy_path
+
+        env = os.environ.copy()
+        if force_extract or not info["dev_fuse"]:
+            env["APPIMAGE_EXTRACT_AND_RUN"] = "1"
+        cmd = [target] + list(extra_args or ())
+        return subprocess.call(cmd, env=env)
+    finally:
+        if tmpdir:
+            shutil.rmtree(tmpdir, ignore_errors=True)
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__)
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    p_verify = sub.add_parser("verify", help="Verify ELF/AppImage header and FUSE status")
+    p_verify.add_argument("path")
+
+    p_run = sub.add_parser("run", help="Run an AppImage safely")
+    p_run.add_argument("path")
+    p_run.add_argument("--extract", action="store_true", help="Force APPIMAGE_EXTRACT_AND_RUN=1")
+    p_run.add_argument("args", nargs=argparse.REMAINDER)
+
+    p_disc = sub.add_parser("discover", help="List AppImage bundles in standard directories")
+    p_disc.add_argument("dirs", nargs="*")
+
+    a = ap.parse_args(argv)
+    if a.cmd == "verify":
+        try:
+            info = inspect_appimage(a.path)
+        except (OSError, ValueError) as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
+        print(
+            f"{info['kind']} size={info['size_bytes']} exec={info['executable']} "
+            f"fuse={info['dev_fuse']} path={info['path']}"
+        )
+        return 0
+
+    if a.cmd == "discover":
+        items = discover_appimages(a.dirs or DEFAULT_SEARCH_DIRS)
+        for item in items:
+            print(item)
+        return 0
+
+    if a.cmd == "run":
+        try:
+            args = [x for x in a.args if x != "--"]
+            return run_appimage(a.path, args, force_extract=a.extract)
+        except (OSError, ValueError) as exc:
+            print(f"ERROR: {exc}", file=sys.stderr)
+            return 1
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

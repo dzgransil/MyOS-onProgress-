@@ -148,9 +148,29 @@ t_sysd()       {
   [ "$audit_n" -ge 3 ] || { echo "expected >=3 audit events, got $audit_n"; return 1; }
   echo "GetState ok, schema rejection ok, unpriv polkit denial ok (audit=$audit_n)"
 }
+t_compat()     {
+  local fp_ver remotes xw_bin fuse_ok=0 tmp
+  command -v flatpak >/dev/null 2>&1 || { echo "flatpak binary missing"; return 1; }
+  fp_ver=$(flatpak --version 2>&1) || { echo "flatpak --version failed"; return 1; }
+  remotes=$(flatpak remotes --columns=name 2>&1) || { echo "flatpak remotes failed: $remotes"; return 1; }
+  printf '%s\n' "$remotes" | grep -qx 'flathub' || { echo "flathub remote missing ($remotes)"; return 1; }
+  command -v bwrap >/dev/null 2>&1 || { echo "bubblewrap missing"; return 1; }
+  command -v fusermount3 >/dev/null 2>&1 || { echo "fusermount3 missing"; return 1; }
+  ldconfig -p | grep -q 'libfuse\.so\.2' || { echo "libfuse.so.2 missing"; return 1; }
+  [ -e /dev/fuse ] && fuse_ok=1
+  xw_bin=$(command -v Xwayland || true)
+  [ -n "$xw_bin" ] || { echo "Xwayland missing"; return 1; }
+  command -v glxgears >/dev/null 2>&1 || { echo "glxgears missing"; return 1; }
+  [ -x /usr/local/bin/myos-appimage ] && [ -x /usr/local/bin/myos-software ] || { echo "myos-appimage/myos-software missing"; return 1; }
+  tmp=$(mktemp -d /tmp/myos-compat-test.XXXXXX)
+  printf '\x7fELF\x02\x01\x01\x00AI\x02\x00\x00\x00\x00\x00' > "$tmp/demo.AppImage"
+  /usr/local/bin/myos-appimage verify "$tmp/demo.AppImage" >/dev/null || { rm -rf "$tmp"; echo "myos-appimage verify failed"; return 1; }
+  rm -rf "$tmp"
+  echo "$fp_ver (flathub ok), libfuse2+devfuse=$fuse_ok, Xwayland+glxgears ok"
+}
 
 for t in os_release:t_os_release kernel:t_kernel boot-mode:t_boot_mode systemd:t_systemd live-root:t_live_root \
-         block-devices:t_block journald:t_journald dbus:t_dbus sysd:t_sysd graphics-pci:t_gpu_pci drm-node:t_drm_node \
+         block-devices:t_block journald:t_journald dbus:t_dbus sysd:t_sysd compat:t_compat graphics-pci:t_gpu_pci drm-node:t_drm_node \
          gpu-accel:t_accel net-dhcp:t_net_lease net-gateway:t_net_gw; do
   run "${t%%:*}" "${t#*:}"
 done

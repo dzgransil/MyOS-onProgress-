@@ -109,6 +109,8 @@ class DesktopScreenshotTests(unittest.TestCase):
         self.assertEqual((ax, ay), (960, 651))
         ix, iy = dt.ui_click_coords(1280, 800, "install_item")
         self.assertEqual((ix, iy), (566, 536))
+        swx, swy = dt.ui_click_coords(1280, 800, "software_item")
+        self.assertEqual((swx, swy), (566, 578))
         qx, qy = dt.qemu_abs_coords(sx, sy, 1280, 800)
         self.assertTrue(0 < qx < 32767 and 0 < qy < 32767)
 

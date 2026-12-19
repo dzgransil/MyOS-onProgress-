@@ -71,6 +71,12 @@ class JudgeTests(unittest.TestCase):
         self.assertFalse(bt.judge(make_log({"sysd": "SKIP skipped"}))[0])
         self.assertFalse(bt.judge(make_log({"sysd": "FAIL broken"}, done="FAIL"))[0])
 
+    def test_compat_marker_is_required(self):
+        self.assertIn("compat", bt.REQUIRED)
+        self.assertFalse(bt.judge(make_log(drop=["compat"]))[0])
+        self.assertFalse(bt.judge(make_log({"compat": "SKIP skipped"}))[0])
+        self.assertFalse(bt.judge(make_log({"compat": "FAIL broken"}, done="FAIL"))[0])
+
     def test_optional_pass_ok(self):
         self.assertTrue(bt.judge(make_log({"gpu-accel": "PASS hw accel"}))[0])
 

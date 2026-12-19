@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=MyOS AppImage Runner
+Comment=Run portable AppImage application bundles
+Exec=/usr/local/bin/myos-appimage run %f
+MimeType=application/vnd.appimage;application/x-iso9660-appimage;
+NoDisplay=true
+Terminal=false
+Categories=Utility;

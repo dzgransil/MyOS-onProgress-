@@ -29,13 +29,14 @@ Leftover mounts: `sudo umount -R -l build/rootfs/dev build/rootfs/proc build/roo
     python3 tests/vm/boot_test.py build/out/myos-0.1.0-amd64.iso --entry diagnostic    # verbose boot, graphical target
     python3 tests/vm/desktop_test.py build/out/myos-0.1.0-amd64.iso --bios             # M3/M4 Wayland shell + Control Center + Polkit screenshots
     python3 tests/vm/desktop_test.py build/out/myos-0.1.0-amd64-sb.iso --bios --verify-installer   # M5 Calamares launch + Wayland render check
+    python3 tests/vm/desktop_test.py build/out/myos-0.1.0-amd64-sb.iso --bios --verify-software    # M6 Software Center launch + compat probe check
     python3 tests/vm/boot_test.py --replay build/out/uefi-boot-test.log                # re-judge a saved log
 No typing into QEMU is needed: the harness drives GRUB over the serial port. Exit codes:
 0 pass, 1 check failed, 2 timeout, 3 environment error. Serial logs are always kept.
 
 ### Markers (printed by `/usr/local/lib/myos/selftest.sh`)
 `MYOS-TEST <name> <PASS|FAIL|SKIP> <detail>`. Required PASS: os_release, kernel, systemd, live-root,
-block-devices, journald, dbus, sysd, graphics-pci, drm-node, net-dhcp, net-gateway, DONE. `gpu-accel` runs
+block-devices, journald, dbus, sysd, compat, graphics-pci, drm-node, net-dhcp, net-gateway, DONE. `gpu-accel` runs
 `eglinfo` + `vulkaninfo --summary` (`PASS` on hardware GPU accel, `SKIP` on software fallback such as
 `llvmpipe`, `FAIL` if the probe fails or is missing). `DONE` is PASS only if no check failed. A required SKIP or missing marker fails the run.
 

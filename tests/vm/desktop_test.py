@@ -158,6 +158,9 @@ def ui_click_coords(width: int, height: int, target: str):
     if target == "install_item":
         # Launcher (x=32, y=H-528) Places rail (x=432, width=204): Install MyOS is 4th item at y=+264
         return 566, max(0, height - 264)
+    if target == "software_item":
+        # Software Center is 5th item (42px below Install MyOS in Places rail)
+        return 566, max(0, height - 222)
     raise ValueError(f"Unknown UI target: {target!r}")
 
 
@@ -355,12 +358,40 @@ def _verify_installer(qmp_sock: str, ppm_tmp: str, screenshot_base: str, sock, l
     return True, f"Calamares installer launch + render ({frac:.3f} vs idle) verified"
 
 
+def _verify_software(qmp_sock: str, ppm_tmp: str, screenshot_base: str, sock, logf, buf_ref, w: int, h: int, idle_rgb: bytes):
+    """Click Start pill -> Software Center in Places & Actions and verify M6 app renders."""
+    sx, sy = ui_click_coords(w, h, "start_pill")
+    _click_point(qmp_sock, sx, sy, w, h)
+    if not _wait_for_serial(sock, logf, buf_ref, "MYOS-SHELL LAUNCHER open=true", 45.0):
+        return False, "clicking Start pill did not trigger MYOS-SHELL LAUNCHER open=true"
+    time.sleep(1.5)
+    launcher_png = os.path.splitext(screenshot_base)[0] + "-launcher.png"
+    _save_shot(qmp_sock, ppm_tmp, launcher_png)
+
+    ix, iy = ui_click_coords(w, h, "software_item")
+    _click_point(qmp_sock, ix, iy, w, h)
+    if not _wait_for_serial(sock, logf, buf_ref, "MYOS-APP READY app=myos-software", 60.0):
+        try:
+            _save_shot(qmp_sock, ppm_tmp, os.path.splitext(screenshot_base)[0] + "-software-fail.png")
+        except Exception:
+            pass
+        return False, "clicking Software Center did not trigger MYOS-APP READY app=myos-software"
+    time.sleep(2.0)
+    sw_png = os.path.splitext(screenshot_base)[0] + "-software.png"
+    _, _, sw_rgb = _save_shot(qmp_sock, ppm_tmp, sw_png)
+    changed, frac = screenshots_differ(idle_rgb, sw_rgb, min_changed_fraction=0.05)
+    if not changed:
+        return False, f"Software Center screenshot unchanged vs idle desktop (diff={frac:.4f})"
+    return True, f"Software Center launch + render ({frac:.3f} vs idle) verified"
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("iso")
     ap.add_argument("--bios", action="store_true")
     ap.add_argument("--no-interactive", action="store_true")
     ap.add_argument("--verify-installer", action="store_true")
+    ap.add_argument("--verify-software", action="store_true")
     ap.add_argument("--timeout", type=int, default=1800)
     ap.add_argument("--idle-timeout", type=int, default=600)
     ap.add_argument("--mem", type=int, default=2048)
@@ -435,7 +466,7 @@ def main():
             if d:
                 buf += d; logf.write(d); logf.flush(); last_rx = now
             clean = bt.ANSI.sub("", buf)
-            if not sent and ("highlighted entry will be executed" in clean or "desktop test: Wayland shell" in clean):
+            if not sent and "highlighted entry will be executed" in clean:
                 for _ in range(want):
                     s.send(b"\x0e"); time.sleep(0.06)
                 time.sleep(0.08)
@@ -456,6 +487,11 @@ def main():
             if ok and a.verify_installer:
                 buf_ref = [buf]
                 ok, inter_msg = _verify_installer(mon_sock, ppm_tmp, a.screenshot, s, logf, buf_ref, w, h, rgb)
+                if not ok:
+                    why.append(inter_msg)
+            elif ok and a.verify_software:
+                buf_ref = [buf]
+                ok, inter_msg = _verify_software(mon_sock, ppm_tmp, a.screenshot, s, logf, buf_ref, w, h, rgb)
                 if not ok:
                     why.append(inter_msg)
             elif ok and not a.no_interactive:
